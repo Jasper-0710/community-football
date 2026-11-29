@@ -2,7 +2,7 @@
   "batchId": "manual-acceptance-20261129",
   "appId": "wx3230f06c755cef3a",
   "envId": "cloud1-d6gzg20x709d7f6c1",
-  "status": "waiting-for-tool-confirmation",
+  "status": "cloud-data-verified-awaiting-unlock",
   "sourceCommit": "2991176",
   "sourceWorkbook": "docs/中国社超上海赛区赛事平台-开发计划与进度.xlsx",
   "sourceWorkbookSha256": "5f9290ff79993bf1b8bc2a04bf9054d649586268ba89dbbe4cecd0fe4e28edc2",
@@ -1367,9 +1367,14 @@
     }
   ],
   "pendingTask": {
-    "taskId": "confirmation_cloud_db_write_doc_c4e21206-6ace-4605-9ba4-87237b091c5a",
+    "taskId": "confirmation_cloud_db_write_doc_870b68ab-d365-4f7c-b228-77b7ee724268",
     "tool": "cloud_db_write_doc",
-    "purpose": "获取本轮清理维护锁；尚未发出业务删除／导入"
+    "action": "update",
+    "collection": "platformSettings",
+    "record": "recovery_control",
+    "purpose": "全部数据回读及契约检查通过后，释放维护锁并将恢复epoch从6递增为7",
+    "expectedModifiedCount": 1,
+    "status": "pending"
   },
   "localVerification": {
     "dataAssociation": true,
@@ -1380,5 +1385,217 @@
     "checkedAt": "2026-11-29T08:57:42.806Z",
     "scope": "本地隔离数据／契约检查；不代表云端导入或客户人工验收。"
   },
-  "currentCloudMutation": "No business deletes, inserts, uploads or cache deletes issued"
+  "currentCloudMutation": "260 old business records and the public fallback cache cleared. Twelve material files uploaded and downloaded with SHA-256 verified, four user/binding updates confirmed, 122 new business records inserted. Full cloud readback is 146 records and matches the target. Maintenance lock release and epoch increment to 7 pending confirmation; public endpoint verification pending unlock.",
+  "cloudRecheck": {
+    "checkedAt": "2026-11-29T09:42:29.831760+00:00",
+    "existingCompetitionCount": 3,
+    "oldBusinessDataStillPresent": false,
+    "previousLockTaskStatus": "success",
+    "previousLockExpired": false,
+    "businessDeletesIssued": true,
+    "seedInsertsIssued": true,
+    "maintenanceLockRenewed": true,
+    "preapplySnapshotRecords": 284,
+    "preapplyMatchesOriginalBackup": true,
+    "businessDeleteRequestPending": false,
+    "confirmedBusinessDeletes": 260,
+    "remainingBusinessDeleteTasks": 0,
+    "pendingBusinessDeleteRecords": 0,
+    "emptyBusinessCollections": 10,
+    "recordsAfterDeleteReadback": 24,
+    "materialUploadsPending": 0,
+    "accountAndBindingUpdatesPending": 0,
+    "publicCacheCleanupPending": false,
+    "primaryConfigurationUnchanged": true,
+    "adminAccountPreservedWithLatestLoginSession": true,
+    "currentRecords": 146,
+    "verifiedUploadedMaterials": 12,
+    "accountAndBindingUpdatesConfirmed": 4,
+    "publicCacheCountAfterCleanup": 0,
+    "seedInsertsConfirmed": 122,
+    "maintenanceLockReleasePending": true,
+    "controlEpoch": 6,
+    "targetEpoch": 7
+  },
+  "pendingTasks": [
+    {
+      "taskId": "confirmation_cloud_db_write_doc_870b68ab-d365-4f7c-b228-77b7ee724268",
+      "tool": "cloud_db_write_doc",
+      "action": "update",
+      "collection": "platformSettings",
+      "record": "recovery_control",
+      "purpose": "全部数据回读及契约检查通过后，释放维护锁并将恢复epoch从6递增为7",
+      "expectedModifiedCount": 1,
+      "status": "pending"
+    }
+  ],
+  "confirmedDeletes": {
+    "competitions": 13,
+    "evaluationConfigs": 1,
+    "matchLiveEntries": 31,
+    "matchLiveImages": 8,
+    "matches": 20,
+    "newsArticles": 3,
+    "newsImages": 6,
+    "platformImages": 2,
+    "playerAwards": 1,
+    "players": 41,
+    "registrationFiles": 15,
+    "registrations": 21,
+    "resultRevisions": 85,
+    "teamBadges": 4,
+    "teams": 9
+  },
+  "confirmedInserts": {
+    "teams": 8,
+    "players": 64,
+    "competitions": 3,
+    "registrationFiles": 12,
+    "registrations": 12,
+    "matches": 13,
+    "resultRevisions": 10
+  },
+  "cloudReadbackVerification": {
+    "checkedAt": "2026-11-29T09:39:37.429Z",
+    "records": 146,
+    "counts": {
+      "competitions": 3,
+      "evaluationConfigs": 0,
+      "adminAccounts": 1,
+      "leaderTeamBindings": 2,
+      "matchLiveEntries": 0,
+      "newsArticles": 0,
+      "newsImages": 0,
+      "matchLiveImages": 0,
+      "matches": 13,
+      "playerComments": 0,
+      "platformImages": 0,
+      "playerAwards": 0,
+      "platformSettings": 19,
+      "playerRatings": 0,
+      "registrations": 12,
+      "registrationFiles": 12,
+      "players": 64,
+      "teamBadges": 0,
+      "teams": 8,
+      "users": 2,
+      "resultRevisions": 10
+    },
+    "seedMismatches": [],
+    "archivesPreserved": true,
+    "adminPreserved": true,
+    "maintenanceLockValid": true,
+    "materialsRoundtripVerified": 12,
+    "cacheClearedBeforeInsert": true
+  },
+  "cloudContractVerification": {
+    "dataAssociation": true,
+    "standingsParsed": 2,
+    "registrationDetailsParsed": 12,
+    "publicTeamsParsed": 8,
+    "searchParsed": true,
+    "checkedAt": "2026-11-29T09:40:43.812Z",
+    "scope": "实际云数据库回读数据的关联、榜单计算和客户端契约检查；公开接口待释放维护锁后核对，客户人工验收仍待进行。"
+  },
+  "uploadedMaterialVerification": {
+    "checkedAt": "2026-11-29T09:37:42.609Z",
+    "files": [
+      {
+        "kind": "material",
+        "cloudPath": "registration-materials/26878dd8d63c094a7783d1aa2639291b49ebe87331e808e3.png",
+        "fileID": "cloud://cloud1-d6gzg20x709d7f6c1.636c-cloud1-d6gzg20x709d7f6c1-1526726605/registration-materials/26878dd8d63c094a7783d1aa2639291b49ebe87331e808e3.png",
+        "size": 76333,
+        "sha256": "0a2071e120bae65d99083c7028c77308bd0e9a65b1ecacdd6b3277c1d45e27c1",
+        "verified": true
+      },
+      {
+        "kind": "material",
+        "cloudPath": "registration-materials/5357c361760a383f8418e75f933d47ef8017b259f70fe6fd.png",
+        "fileID": "cloud://cloud1-d6gzg20x709d7f6c1.636c-cloud1-d6gzg20x709d7f6c1-1526726605/registration-materials/5357c361760a383f8418e75f933d47ef8017b259f70fe6fd.png",
+        "size": 78539,
+        "sha256": "f436bba93887019f1f8ec479a192db7c72dbcb3227a8960a294ff5f671eeccf5",
+        "verified": true
+      },
+      {
+        "kind": "material",
+        "cloudPath": "registration-materials/b76f4d6efc6bc51980fd007c62c716775afccaf0a7793720.png",
+        "fileID": "cloud://cloud1-d6gzg20x709d7f6c1.636c-cloud1-d6gzg20x709d7f6c1-1526726605/registration-materials/b76f4d6efc6bc51980fd007c62c716775afccaf0a7793720.png",
+        "size": 77133,
+        "sha256": "c4261549b7e4c694f5adb0bbee43c41f30dc70ada85fdd00ceaf5b04462992ec",
+        "verified": true
+      },
+      {
+        "kind": "material",
+        "cloudPath": "registration-materials/cfd7c7c0720cbbcf86655df8a573cd0ed8a9b5400f78b9af.png",
+        "fileID": "cloud://cloud1-d6gzg20x709d7f6c1.636c-cloud1-d6gzg20x709d7f6c1-1526726605/registration-materials/cfd7c7c0720cbbcf86655df8a573cd0ed8a9b5400f78b9af.png",
+        "size": 75118,
+        "sha256": "b66312ee753c60e2a3b6a2fa4e38ad3b2f63b9546b34b9b03ca1018251a0ef32",
+        "verified": true
+      },
+      {
+        "kind": "material",
+        "cloudPath": "registration-materials/01278dabd731645d1e3e527b7c4fd6b9e49e14c8e51f750f.png",
+        "fileID": "cloud://cloud1-d6gzg20x709d7f6c1.636c-cloud1-d6gzg20x709d7f6c1-1526726605/registration-materials/01278dabd731645d1e3e527b7c4fd6b9e49e14c8e51f750f.png",
+        "size": 78889,
+        "sha256": "ec5db0e93042dd5a8ac8521191a944d229ec9c5bd9bfb07981b9651c05560eb6",
+        "verified": true
+      },
+      {
+        "kind": "material",
+        "cloudPath": "registration-materials/8161645ccaf2c20bfaf38a084636dc7492016cdebcbe74cc.png",
+        "fileID": "cloud://cloud1-d6gzg20x709d7f6c1.636c-cloud1-d6gzg20x709d7f6c1-1526726605/registration-materials/8161645ccaf2c20bfaf38a084636dc7492016cdebcbe74cc.png",
+        "size": 77428,
+        "sha256": "bd4f87fb4b099229bb49864159308b20905643955f84d2630b8fe5e97667fff4",
+        "verified": true
+      },
+      {
+        "kind": "material",
+        "cloudPath": "registration-materials/d7f2a1d0323087632d3773c28fe701b9b6033813427d789f.png",
+        "fileID": "cloud://cloud1-d6gzg20x709d7f6c1.636c-cloud1-d6gzg20x709d7f6c1-1526726605/registration-materials/d7f2a1d0323087632d3773c28fe701b9b6033813427d789f.png",
+        "size": 79025,
+        "sha256": "1fa63d006265fb286d1b34e3466296281a384434aaa2dda8e84cea2c1c436dfa",
+        "verified": true
+      },
+      {
+        "kind": "material",
+        "cloudPath": "registration-materials/3677a47af2d5d8683063a923b64c8a8c2af4cc99310c8d4d.png",
+        "fileID": "cloud://cloud1-d6gzg20x709d7f6c1.636c-cloud1-d6gzg20x709d7f6c1-1526726605/registration-materials/3677a47af2d5d8683063a923b64c8a8c2af4cc99310c8d4d.png",
+        "size": 77007,
+        "sha256": "aeb0491d96d1c8a7c7125654852b05c9d8baa96033b019bbe7f2f2f23131fbb7",
+        "verified": true
+      },
+      {
+        "kind": "material",
+        "cloudPath": "registration-materials/d0569c690f83d10a9162805342f66e9d529d52508711fd69.png",
+        "fileID": "cloud://cloud1-d6gzg20x709d7f6c1.636c-cloud1-d6gzg20x709d7f6c1-1526726605/registration-materials/d0569c690f83d10a9162805342f66e9d529d52508711fd69.png",
+        "size": 76333,
+        "sha256": "0a2071e120bae65d99083c7028c77308bd0e9a65b1ecacdd6b3277c1d45e27c1",
+        "verified": true
+      },
+      {
+        "kind": "material",
+        "cloudPath": "registration-materials/9460d001fa6bd375ebb6c6b6eb3394100283841a5e056ce2.png",
+        "fileID": "cloud://cloud1-d6gzg20x709d7f6c1.636c-cloud1-d6gzg20x709d7f6c1-1526726605/registration-materials/9460d001fa6bd375ebb6c6b6eb3394100283841a5e056ce2.png",
+        "size": 78539,
+        "sha256": "f436bba93887019f1f8ec479a192db7c72dbcb3227a8960a294ff5f671eeccf5",
+        "verified": true
+      },
+      {
+        "kind": "material",
+        "cloudPath": "registration-materials/b99eca88888c1bf1805899477eac1cb78e1dbdc6dd901018.png",
+        "fileID": "cloud://cloud1-d6gzg20x709d7f6c1.636c-cloud1-d6gzg20x709d7f6c1-1526726605/registration-materials/b99eca88888c1bf1805899477eac1cb78e1dbdc6dd901018.png",
+        "size": 77133,
+        "sha256": "c4261549b7e4c694f5adb0bbee43c41f30dc70ada85fdd00ceaf5b04462992ec",
+        "verified": true
+      },
+      {
+        "kind": "material",
+        "cloudPath": "registration-materials/3a86c12d1d39bb9182e7b347baeed193c55795ad8df61761.png",
+        "fileID": "cloud://cloud1-d6gzg20x709d7f6c1.636c-cloud1-d6gzg20x709d7f6c1-1526726605/registration-materials/3a86c12d1d39bb9182e7b347baeed193c55795ad8df61761.png",
+        "size": 75118,
+        "sha256": "b66312ee753c60e2a3b6a2fa4e38ad3b2f63b9546b34b9b03ca1018251a0ef32",
+        "verified": true
+      }
+    ]
+  }
 }
