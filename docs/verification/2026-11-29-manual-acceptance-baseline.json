@@ -1,0 +1,1384 @@
+{
+  "batchId": "manual-acceptance-20261129",
+  "appId": "wx3230f06c755cef3a",
+  "envId": "cloud1-d6gzg20x709d7f6c1",
+  "status": "waiting-for-tool-confirmation",
+  "sourceCommit": "2991176",
+  "sourceWorkbook": "docs/中国社超上海赛区赛事平台-开发计划与进度.xlsx",
+  "sourceWorkbookSha256": "5f9290ff79993bf1b8bc2a04bf9054d649586268ba89dbbe4cecd0fe4e28edc2",
+  "originalItemNumbers": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29
+  ],
+  "counts": {
+    "users": 2,
+    "leaderTeamBindings": 2,
+    "teams": 8,
+    "players": 64,
+    "competitions": 3,
+    "registrations": 12,
+    "registrationFiles": 12,
+    "matches": 13,
+    "resultRevisions": 10,
+    "newsArticles": 0,
+    "newsImages": 0,
+    "teamBadges": 0,
+    "platformSettings": 1,
+    "matchLiveEntries": 0,
+    "matchLiveImages": 0,
+    "evaluationConfigs": 0,
+    "playerRatings": 0,
+    "playerComments": 0,
+    "playerAwards": 0,
+    "platformImages": 0
+  },
+  "teams": [
+    {
+      "id": "t_0a236f29670248c2f1c1d27c53bb46715fb4051eb773870876ad62ec2ceec4f3",
+      "name": "上海申花",
+      "district": "徐汇区",
+      "players": [
+        {
+          "id": "p_04aca60c71559990f565e3372eef4669",
+          "name": "林川",
+          "number": 1,
+          "position": "goalkeeper"
+        },
+        {
+          "id": "p_6b144ee3a0ebd01d7f45dc6cc9a8983e",
+          "name": "陆晨",
+          "number": 2,
+          "position": "defender"
+        },
+        {
+          "id": "p_435ac8953c7ccd53b62180a2fb89aea0",
+          "name": "周衡",
+          "number": 3,
+          "position": "defender"
+        },
+        {
+          "id": "p_cec3cac266fa2b73dd6b06e59a25a43a",
+          "name": "许朗",
+          "number": 5,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_632d01b75d956be51362402baa775549",
+          "name": "沈屿",
+          "number": 8,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_664a4e26863732a1401d37dfcb52a307",
+          "name": "陈屹",
+          "number": 10,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_6163cb8fac216a82f18ba5ab3a34730b",
+          "name": "江辰",
+          "number": 9,
+          "position": "forward"
+        },
+        {
+          "id": "p_86495b9901460687103c4352e3e583b2",
+          "name": "顾远",
+          "number": 11,
+          "position": "forward"
+        }
+      ]
+    },
+    {
+      "id": "t_8168a837b644b46fa52b48995c81a327534de09a5722e2037cc9736c4eef37ea",
+      "name": "上海海港",
+      "district": "浦东新区",
+      "players": [
+        {
+          "id": "p_5d4ee6e2a4fc86f2783920d742cb47bd",
+          "name": "苏越",
+          "number": 1,
+          "position": "goalkeeper"
+        },
+        {
+          "id": "p_430a02c445849bbed15d1ce82bab69e4",
+          "name": "唐峥",
+          "number": 2,
+          "position": "defender"
+        },
+        {
+          "id": "p_308fb97d0eb06d3328b06132927c3c6b",
+          "name": "叶航",
+          "number": 3,
+          "position": "defender"
+        },
+        {
+          "id": "p_9cef46bac799fe3a8238f7156a386a45",
+          "name": "秦牧",
+          "number": 5,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_d546f18096e86799b8a36b892360a490",
+          "name": "方泽",
+          "number": 8,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_4562f24c1e58cedae3632b6e4c2f1734",
+          "name": "尹哲",
+          "number": 10,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_b6ad0a9dd0523748c30348519b156670",
+          "name": "季扬",
+          "number": 9,
+          "position": "forward"
+        },
+        {
+          "id": "p_dbea564df70de47bf2114c6680d01a4d",
+          "name": "罗骁",
+          "number": 11,
+          "position": "forward"
+        }
+      ]
+    },
+    {
+      "id": "t_74da04d4ae57b3ad957a9532f6020bb91a3f74cda3ec3dbf4542867fd2c6b4b1",
+      "name": "北京国安",
+      "district": "虹口区",
+      "players": [
+        {
+          "id": "p_d52c7d54586e64c46301577c17674d75",
+          "name": "白朗",
+          "number": 1,
+          "position": "goalkeeper"
+        },
+        {
+          "id": "p_a7ccca518b708f2538e8458b0b1be0c7",
+          "name": "谢辰",
+          "number": 2,
+          "position": "defender"
+        },
+        {
+          "id": "p_b7632f57be62753c8769bb21d26947b9",
+          "name": "程屿",
+          "number": 3,
+          "position": "defender"
+        },
+        {
+          "id": "p_4f5f8603d4803c3321ea58d2f69d61e3",
+          "name": "宋凯",
+          "number": 5,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_b4ab98bda91254cba4c90ca76cf7a832",
+          "name": "姚安",
+          "number": 8,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_4c1a99b6f04f6fea9117b43d8c72b76d",
+          "name": "韩清",
+          "number": 10,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_e7987fcebb4835f3550d92a3118620fd",
+          "name": "梁锐",
+          "number": 9,
+          "position": "forward"
+        },
+        {
+          "id": "p_c83e4f25d2fd9b28f5ed3e5eee95c60e",
+          "name": "郑言",
+          "number": 11,
+          "position": "forward"
+        }
+      ]
+    },
+    {
+      "id": "t_42c786a1c623c80e29435df3d064d91fefea1db91e63eb0106920c1e4be2bdff",
+      "name": "山东泰山",
+      "district": "杨浦区",
+      "players": [
+        {
+          "id": "p_401bd67dad80149ca7f33e09726abc55",
+          "name": "高岳",
+          "number": 1,
+          "position": "goalkeeper"
+        },
+        {
+          "id": "p_f7615600ff6a178938d19b9719211e90",
+          "name": "杜衡",
+          "number": 2,
+          "position": "defender"
+        },
+        {
+          "id": "p_85dc6cfa24de6cb180f9332359bc19bb",
+          "name": "钟远",
+          "number": 3,
+          "position": "defender"
+        },
+        {
+          "id": "p_68b9efcd7bb5859b008a10b4c348c842",
+          "name": "邵宁",
+          "number": 5,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_6ad3697ab63d13af861f245bc20cba33",
+          "name": "石川",
+          "number": 8,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_840e7120631bfa0c980aa04044579bd7",
+          "name": "廖扬",
+          "number": 10,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_0fde0984c90d2787f9956c57c8e437f1",
+          "name": "任飞",
+          "number": 9,
+          "position": "forward"
+        },
+        {
+          "id": "p_d1b05f0f9f3d0bcca6733d75a1235665",
+          "name": "邢舟",
+          "number": 11,
+          "position": "forward"
+        }
+      ]
+    },
+    {
+      "id": "t_58fcca8b5ca2ccf3c90059474bb29a0ebe6936dca9f95864aa2057d626dc137a",
+      "name": "成都蓉城",
+      "district": "静安区",
+      "players": [
+        {
+          "id": "p_8a01af4fc94afce2ff20276f47df357c",
+          "name": "何屿",
+          "number": 1,
+          "position": "goalkeeper"
+        },
+        {
+          "id": "p_6082faf100db1d8f17ee158dea912af2",
+          "name": "蒋晨",
+          "number": 2,
+          "position": "defender"
+        },
+        {
+          "id": "p_8402ec2daa5262b1556e1bc8122f7c98",
+          "name": "邹铮",
+          "number": 3,
+          "position": "defender"
+        },
+        {
+          "id": "p_ed6cada197415da230f76b48aa140f3b",
+          "name": "韦安",
+          "number": 5,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_c28a5282746faac5dc1cdad0a93564ce",
+          "name": "袁熙",
+          "number": 8,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_e8b93215969d4ac8cdf8f12e6f34f5a1",
+          "name": "潘杰",
+          "number": 10,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_ffa45c03e46a7dbba493c1ae75b515eb",
+          "name": "顾森",
+          "number": 9,
+          "position": "forward"
+        },
+        {
+          "id": "p_e847e8dd0348ebbfd142288283228603",
+          "name": "常乐",
+          "number": 11,
+          "position": "forward"
+        }
+      ]
+    },
+    {
+      "id": "t_b53a79834e7bc0d38bb92015f1f645bdcf12611784664cc01461f75e0e4ad90f",
+      "name": "浙江队",
+      "district": "普陀区",
+      "players": [
+        {
+          "id": "p_6a5bbe680511d42e4d1465768725f7ba",
+          "name": "徐岸",
+          "number": 1,
+          "position": "goalkeeper"
+        },
+        {
+          "id": "p_279e3df7812a0556e91b095425ed6ff3",
+          "name": "钱朗",
+          "number": 2,
+          "position": "defender"
+        },
+        {
+          "id": "p_faf966a9cf1912c6e4287ac80f35a4d1",
+          "name": "孙澄",
+          "number": 3,
+          "position": "defender"
+        },
+        {
+          "id": "p_ae45f281d62ea8c288f75e171ce7a7d2",
+          "name": "李峻",
+          "number": 5,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_4dbb8cf90d92fdec8644d30124aa3c4b",
+          "name": "周昱",
+          "number": 8,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_8ad191285637460b00680f6a69099d49",
+          "name": "吴越",
+          "number": 10,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_33f9581428d3fe696b75c63f4fdfbfb3",
+          "name": "郑航",
+          "number": 9,
+          "position": "forward"
+        },
+        {
+          "id": "p_164c50a6b55b6f34dfa238c75ee38dd3",
+          "name": "王野",
+          "number": 11,
+          "position": "forward"
+        }
+      ]
+    },
+    {
+      "id": "t_8cd2df07f472cc59055c8e18f79f8822ac03d5aabda79d037153e8d6ac96e2eb",
+      "name": "天津津门虎",
+      "district": "闵行区",
+      "players": [
+        {
+          "id": "p_7697af22f060b1ecfc7f505ec6ea0440",
+          "name": "冯远",
+          "number": 1,
+          "position": "goalkeeper"
+        },
+        {
+          "id": "p_08ec1d25d64c35982c96ba0431fc8a79",
+          "name": "陈澈",
+          "number": 2,
+          "position": "defender"
+        },
+        {
+          "id": "p_c658357ccfdd6b9f77363b8963a3832c",
+          "name": "褚峰",
+          "number": 3,
+          "position": "defender"
+        },
+        {
+          "id": "p_ffaaa88edb01667e53fd00ee9b48c7e7",
+          "name": "卫宁",
+          "number": 5,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_19005b0cdb2df5ef99373c9ed0b7a8e1",
+          "name": "蒋泽",
+          "number": 8,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_b59a9e0a265983eb4d1b7f4ac0cd3e01",
+          "name": "沈舟",
+          "number": 10,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_39a272218fede6603bb57be83197fc75",
+          "name": "韩墨",
+          "number": 9,
+          "position": "forward"
+        },
+        {
+          "id": "p_40587c6a82b920e49a8e5c42c7f91879",
+          "name": "杨驰",
+          "number": 11,
+          "position": "forward"
+        }
+      ]
+    },
+    {
+      "id": "t_cdc30d032f7ce7d332bbe68c535e9bdc3ed3654492b048227b9fe0a7e6205c9c",
+      "name": "武汉三镇",
+      "district": "松江区",
+      "players": [
+        {
+          "id": "p_68ed02e91592af2ce71338a21958d93c",
+          "name": "朱衡",
+          "number": 1,
+          "position": "goalkeeper"
+        },
+        {
+          "id": "p_3e413acd7a341afef5822ef6c5ea3ea3",
+          "name": "秦川",
+          "number": 2,
+          "position": "defender"
+        },
+        {
+          "id": "p_19b6abe598e0fe137d86d393d2bfb2ac",
+          "name": "尤晟",
+          "number": 3,
+          "position": "defender"
+        },
+        {
+          "id": "p_1770491b15ddef2a746586a15a0da59a",
+          "name": "许安",
+          "number": 5,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_4a0896c58f8c1b1c652370003d56d959",
+          "name": "何星",
+          "number": 8,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_01258c1d9c46aea4307bef4c43d2abdb",
+          "name": "吕航",
+          "number": 10,
+          "position": "midfielder"
+        },
+        {
+          "id": "p_008835c767e4f528d125bd869b3e6bd9",
+          "name": "施远",
+          "number": 9,
+          "position": "forward"
+        },
+        {
+          "id": "p_37c7cf0531cb59534e6d781206381f81",
+          "name": "张辰",
+          "number": 11,
+          "position": "forward"
+        }
+      ]
+    }
+  ],
+  "competitions": [
+    {
+      "key": "cup",
+      "id": "c_f3118e99625aa48ddceb66da478b8b7f",
+      "name": "上海城市邀请杯",
+      "registrationEnabled": false
+    },
+    {
+      "key": "league",
+      "id": "c_459dd3cd8295fdcfb605b7aefab39da3",
+      "name": "沪上四队交流赛",
+      "registrationEnabled": false
+    },
+    {
+      "key": "signup",
+      "id": "c_56e88b2922647ea04d7addfaa8403f85",
+      "name": "冬季周末足球联赛",
+      "registrationEnabled": true
+    }
+  ],
+  "matches": [
+    {
+      "key": "q1",
+      "id": "m_285a5a6023918b14a7c3dbc85d17212b",
+      "competitionId": "c_f3118e99625aa48ddceb66da478b8b7f"
+    },
+    {
+      "key": "q2",
+      "id": "m_5e79bf58c7549ea7a7dccc7049903b81",
+      "competitionId": "c_f3118e99625aa48ddceb66da478b8b7f"
+    },
+    {
+      "key": "q3",
+      "id": "m_3e42ea1fa37a80a108b41b8a61d7b442",
+      "competitionId": "c_f3118e99625aa48ddceb66da478b8b7f"
+    },
+    {
+      "key": "q4",
+      "id": "m_afa5b056f1fd2f431df54c4340b20163",
+      "competitionId": "c_f3118e99625aa48ddceb66da478b8b7f"
+    },
+    {
+      "key": "s1",
+      "id": "m_4d8d9a3217e8903ef827be4455694876",
+      "competitionId": "c_f3118e99625aa48ddceb66da478b8b7f"
+    },
+    {
+      "key": "s2",
+      "id": "m_3c96f8b6632c598a2d82ae42aecfed74",
+      "competitionId": "c_f3118e99625aa48ddceb66da478b8b7f"
+    },
+    {
+      "key": "final",
+      "id": "m_e2095afc089310fa7971e2a5c0fa1511",
+      "competitionId": "c_f3118e99625aa48ddceb66da478b8b7f"
+    },
+    {
+      "key": "g1",
+      "id": "m_d837e4b6c119c4cf1258a7a6b4232780",
+      "competitionId": "c_459dd3cd8295fdcfb605b7aefab39da3"
+    },
+    {
+      "key": "g2",
+      "id": "m_a245391705887b7a5035938b7df69e1c",
+      "competitionId": "c_459dd3cd8295fdcfb605b7aefab39da3"
+    },
+    {
+      "key": "g3",
+      "id": "m_67deaf6dd96f24ac3d12136528fb9794",
+      "competitionId": "c_459dd3cd8295fdcfb605b7aefab39da3"
+    },
+    {
+      "key": "g4",
+      "id": "m_f68a643a839c49538e7875a137af369e",
+      "competitionId": "c_459dd3cd8295fdcfb605b7aefab39da3"
+    },
+    {
+      "key": "g5",
+      "id": "m_71459ed3b4b3a930a226c8fe5a0c7227",
+      "competitionId": "c_459dd3cd8295fdcfb605b7aefab39da3"
+    },
+    {
+      "key": "g6",
+      "id": "m_d5e83b79167e964572c77a0fcacf6761",
+      "competitionId": "c_459dd3cd8295fdcfb605b7aefab39da3"
+    }
+  ],
+  "expectedStandings": {
+    "cup": {
+      "ok": true,
+      "competitionId": "c_f3118e99625aa48ddceb66da478b8b7f",
+      "revision": 11,
+      "configured": false,
+      "rules": {
+        "winPoints": 3,
+        "drawPoints": 1,
+        "lossPoints": 0,
+        "legs": 1,
+        "groups": []
+      },
+      "groups": [],
+      "goals": [
+        {
+          "teamId": "t_cdc30d032f7ce7d332bbe68c535e9bdc3ed3654492b048227b9fe0a7e6205c9c",
+          "teamName": "武汉三镇",
+          "playerId": "p_008835c767e4f528d125bd869b3e6bd9",
+          "playerName": "施远",
+          "number": 9,
+          "goals": 1,
+          "assists": 0,
+          "value": 1,
+          "rank": 1
+        },
+        {
+          "teamId": "t_42c786a1c623c80e29435df3d064d91fefea1db91e63eb0106920c1e4be2bdff",
+          "teamName": "山东泰山",
+          "playerId": "p_0fde0984c90d2787f9956c57c8e437f1",
+          "playerName": "任飞",
+          "number": 9,
+          "goals": 1,
+          "assists": 0,
+          "value": 1,
+          "rank": 1
+        },
+        {
+          "teamId": "t_0a236f29670248c2f1c1d27c53bb46715fb4051eb773870876ad62ec2ceec4f3",
+          "teamName": "上海申花",
+          "playerId": "p_6163cb8fac216a82f18ba5ab3a34730b",
+          "playerName": "江辰",
+          "number": 9,
+          "goals": 1,
+          "assists": 0,
+          "value": 1,
+          "rank": 1
+        },
+        {
+          "teamId": "t_0a236f29670248c2f1c1d27c53bb46715fb4051eb773870876ad62ec2ceec4f3",
+          "teamName": "上海申花",
+          "playerId": "p_86495b9901460687103c4352e3e583b2",
+          "playerName": "顾远",
+          "number": 11,
+          "goals": 1,
+          "assists": 0,
+          "value": 1,
+          "rank": 1
+        },
+        {
+          "teamId": "t_8168a837b644b46fa52b48995c81a327534de09a5722e2037cc9736c4eef37ea",
+          "teamName": "上海海港",
+          "playerId": "p_b6ad0a9dd0523748c30348519b156670",
+          "playerName": "季扬",
+          "number": 9,
+          "goals": 1,
+          "assists": 0,
+          "value": 1,
+          "rank": 1
+        },
+        {
+          "teamId": "t_74da04d4ae57b3ad957a9532f6020bb91a3f74cda3ec3dbf4542867fd2c6b4b1",
+          "teamName": "北京国安",
+          "playerId": "p_e7987fcebb4835f3550d92a3118620fd",
+          "playerName": "梁锐",
+          "number": 9,
+          "goals": 1,
+          "assists": 0,
+          "value": 1,
+          "rank": 1
+        }
+      ],
+      "assists": [
+        {
+          "teamId": "t_cdc30d032f7ce7d332bbe68c535e9bdc3ed3654492b048227b9fe0a7e6205c9c",
+          "teamName": "武汉三镇",
+          "playerId": "p_01258c1d9c46aea4307bef4c43d2abdb",
+          "playerName": "吕航",
+          "number": 10,
+          "goals": 0,
+          "assists": 1,
+          "value": 1,
+          "rank": 1
+        },
+        {
+          "teamId": "t_8168a837b644b46fa52b48995c81a327534de09a5722e2037cc9736c4eef37ea",
+          "teamName": "上海海港",
+          "playerId": "p_4562f24c1e58cedae3632b6e4c2f1734",
+          "playerName": "尹哲",
+          "number": 10,
+          "goals": 0,
+          "assists": 1,
+          "value": 1,
+          "rank": 1
+        },
+        {
+          "teamId": "t_74da04d4ae57b3ad957a9532f6020bb91a3f74cda3ec3dbf4542867fd2c6b4b1",
+          "teamName": "北京国安",
+          "playerId": "p_4c1a99b6f04f6fea9117b43d8c72b76d",
+          "playerName": "韩清",
+          "number": 10,
+          "goals": 0,
+          "assists": 1,
+          "value": 1,
+          "rank": 1
+        },
+        {
+          "teamId": "t_0a236f29670248c2f1c1d27c53bb46715fb4051eb773870876ad62ec2ceec4f3",
+          "teamName": "上海申花",
+          "playerId": "p_632d01b75d956be51362402baa775549",
+          "playerName": "沈屿",
+          "number": 8,
+          "goals": 0,
+          "assists": 1,
+          "value": 1,
+          "rank": 1
+        },
+        {
+          "teamId": "t_0a236f29670248c2f1c1d27c53bb46715fb4051eb773870876ad62ec2ceec4f3",
+          "teamName": "上海申花",
+          "playerId": "p_664a4e26863732a1401d37dfcb52a307",
+          "playerName": "陈屹",
+          "number": 10,
+          "goals": 0,
+          "assists": 1,
+          "value": 1,
+          "rank": 1
+        },
+        {
+          "teamId": "t_42c786a1c623c80e29435df3d064d91fefea1db91e63eb0106920c1e4be2bdff",
+          "teamName": "山东泰山",
+          "playerId": "p_840e7120631bfa0c980aa04044579bd7",
+          "playerName": "廖扬",
+          "number": 10,
+          "goals": 0,
+          "assists": 1,
+          "value": 1,
+          "rank": 1
+        }
+      ],
+      "championTeamId": null,
+      "matches": [
+        {
+          "id": "m_285a5a6023918b14a7c3dbc85d17212b",
+          "competitionId": "c_f3118e99625aa48ddceb66da478b8b7f",
+          "stage": "quarter",
+          "round": 1,
+          "groupId": null,
+          "slot": 1,
+          "homeTeamId": "t_0a236f29670248c2f1c1d27c53bb46715fb4051eb773870876ad62ec2ceec4f3",
+          "awayTeamId": "t_74da04d4ae57b3ad957a9532f6020bb91a3f74cda3ec3dbf4542867fd2c6b4b1",
+          "homeTeamName": "上海申花",
+          "awayTeamName": "北京国安",
+          "homeFrom": null,
+          "awayFrom": null,
+          "homeQualification": null,
+          "awayQualification": null,
+          "scheduledAt": "2026-11-28T02:00:00.000Z",
+          "venue": "上海社区示范球场（模拟场地）",
+          "status": "finished",
+          "homeScore": 2,
+          "awayScore": 1,
+          "penalties": null,
+          "updatedAt": "2026-11-29T08:45:41.242Z"
+        },
+        {
+          "id": "m_5e79bf58c7549ea7a7dccc7049903b81",
+          "competitionId": "c_f3118e99625aa48ddceb66da478b8b7f",
+          "stage": "quarter",
+          "round": 1,
+          "groupId": null,
+          "slot": 2,
+          "homeTeamId": "t_8168a837b644b46fa52b48995c81a327534de09a5722e2037cc9736c4eef37ea",
+          "awayTeamId": "t_42c786a1c623c80e29435df3d064d91fefea1db91e63eb0106920c1e4be2bdff",
+          "homeTeamName": "上海海港",
+          "awayTeamName": "山东泰山",
+          "homeFrom": null,
+          "awayFrom": null,
+          "homeQualification": null,
+          "awayQualification": null,
+          "scheduledAt": "2026-11-28T04:00:00.000Z",
+          "venue": "上海社区示范球场（模拟场地）",
+          "status": "finished",
+          "homeScore": 1,
+          "awayScore": 1,
+          "penalties": [
+            4,
+            3
+          ],
+          "updatedAt": "2026-11-29T08:45:41.244Z"
+        },
+        {
+          "id": "m_3e42ea1fa37a80a108b41b8a61d7b442",
+          "competitionId": "c_f3118e99625aa48ddceb66da478b8b7f",
+          "stage": "quarter",
+          "round": 1,
+          "groupId": null,
+          "slot": 3,
+          "homeTeamId": "t_58fcca8b5ca2ccf3c90059474bb29a0ebe6936dca9f95864aa2057d626dc137a",
+          "awayTeamId": "t_b53a79834e7bc0d38bb92015f1f645bdcf12611784664cc01461f75e0e4ad90f",
+          "homeTeamName": "成都蓉城",
+          "awayTeamName": "浙江队",
+          "homeFrom": null,
+          "awayFrom": null,
+          "homeQualification": null,
+          "awayQualification": null,
+          "scheduledAt": "2026-11-28T06:00:00.000Z",
+          "venue": "上海社区示范球场（模拟场地）",
+          "status": "finished",
+          "homeScore": 0,
+          "awayScore": 0,
+          "penalties": [
+            5,
+            4
+          ],
+          "updatedAt": "2026-11-29T08:45:41.246Z"
+        },
+        {
+          "id": "m_afa5b056f1fd2f431df54c4340b20163",
+          "competitionId": "c_f3118e99625aa48ddceb66da478b8b7f",
+          "stage": "quarter",
+          "round": 1,
+          "groupId": null,
+          "slot": 4,
+          "homeTeamId": "t_8cd2df07f472cc59055c8e18f79f8822ac03d5aabda79d037153e8d6ac96e2eb",
+          "awayTeamId": "t_cdc30d032f7ce7d332bbe68c535e9bdc3ed3654492b048227b9fe0a7e6205c9c",
+          "homeTeamName": "天津津门虎",
+          "awayTeamName": "武汉三镇",
+          "homeFrom": null,
+          "awayFrom": null,
+          "homeQualification": null,
+          "awayQualification": null,
+          "scheduledAt": "2026-11-28T08:00:00.000Z",
+          "venue": "上海社区示范球场（模拟场地）",
+          "status": "finished",
+          "homeScore": 0,
+          "awayScore": 1,
+          "penalties": null,
+          "updatedAt": "2026-11-29T08:45:41.248Z"
+        },
+        {
+          "id": "m_4d8d9a3217e8903ef827be4455694876",
+          "competitionId": "c_f3118e99625aa48ddceb66da478b8b7f",
+          "stage": "semi",
+          "round": 1,
+          "groupId": null,
+          "slot": 1,
+          "homeTeamId": "t_0a236f29670248c2f1c1d27c53bb46715fb4051eb773870876ad62ec2ceec4f3",
+          "awayTeamId": "t_8168a837b644b46fa52b48995c81a327534de09a5722e2037cc9736c4eef37ea",
+          "homeTeamName": "上海申花",
+          "awayTeamName": "上海海港",
+          "homeFrom": "m_285a5a6023918b14a7c3dbc85d17212b",
+          "awayFrom": "m_5e79bf58c7549ea7a7dccc7049903b81",
+          "homeQualification": null,
+          "awayQualification": null,
+          "scheduledAt": "2026-12-05T05:00:00.000Z",
+          "venue": "上海社区示范球场（模拟场地）",
+          "status": "scheduled",
+          "homeScore": null,
+          "awayScore": null,
+          "penalties": null,
+          "updatedAt": "2026-11-29T08:45:41.233Z"
+        },
+        {
+          "id": "m_3c96f8b6632c598a2d82ae42aecfed74",
+          "competitionId": "c_f3118e99625aa48ddceb66da478b8b7f",
+          "stage": "semi",
+          "round": 1,
+          "groupId": null,
+          "slot": 2,
+          "homeTeamId": "t_58fcca8b5ca2ccf3c90059474bb29a0ebe6936dca9f95864aa2057d626dc137a",
+          "awayTeamId": "t_cdc30d032f7ce7d332bbe68c535e9bdc3ed3654492b048227b9fe0a7e6205c9c",
+          "homeTeamName": "成都蓉城",
+          "awayTeamName": "武汉三镇",
+          "homeFrom": "m_3e42ea1fa37a80a108b41b8a61d7b442",
+          "awayFrom": "m_afa5b056f1fd2f431df54c4340b20163",
+          "homeQualification": null,
+          "awayQualification": null,
+          "scheduledAt": "2026-12-05T07:00:00.000Z",
+          "venue": "上海社区示范球场（模拟场地）",
+          "status": "scheduled",
+          "homeScore": null,
+          "awayScore": null,
+          "penalties": null,
+          "updatedAt": "2026-11-29T08:45:41.234Z"
+        },
+        {
+          "id": "m_e2095afc089310fa7971e2a5c0fa1511",
+          "competitionId": "c_f3118e99625aa48ddceb66da478b8b7f",
+          "stage": "final",
+          "round": 1,
+          "groupId": null,
+          "slot": 1,
+          "homeTeamId": null,
+          "awayTeamId": null,
+          "homeTeamName": null,
+          "awayTeamName": null,
+          "homeFrom": "m_4d8d9a3217e8903ef827be4455694876",
+          "awayFrom": "m_3c96f8b6632c598a2d82ae42aecfed74",
+          "homeQualification": null,
+          "awayQualification": null,
+          "scheduledAt": "2026-12-06T07:00:00.000Z",
+          "venue": "上海社区示范球场（模拟场地）",
+          "status": "scheduled",
+          "homeScore": null,
+          "awayScore": null,
+          "penalties": null,
+          "updatedAt": "2026-11-29T08:45:41.235Z"
+        }
+      ]
+    },
+    "league": {
+      "ok": true,
+      "competitionId": "c_459dd3cd8295fdcfb605b7aefab39da3",
+      "revision": 13,
+      "configured": true,
+      "rules": {
+        "winPoints": 3,
+        "drawPoints": 1,
+        "lossPoints": 0,
+        "legs": 1,
+        "groups": [
+          {
+            "id": "A组",
+            "teamIds": [
+              "t_0a236f29670248c2f1c1d27c53bb46715fb4051eb773870876ad62ec2ceec4f3",
+              "t_8168a837b644b46fa52b48995c81a327534de09a5722e2037cc9736c4eef37ea",
+              "t_74da04d4ae57b3ad957a9532f6020bb91a3f74cda3ec3dbf4542867fd2c6b4b1",
+              "t_42c786a1c623c80e29435df3d064d91fefea1db91e63eb0106920c1e4be2bdff"
+            ]
+          }
+        ]
+      },
+      "groups": [
+        {
+          "id": "A组",
+          "complete": true,
+          "expectedMatches": 6,
+          "scheduledMatches": 6,
+          "finishedMatches": 6,
+          "rows": [
+            {
+              "teamId": "t_74da04d4ae57b3ad957a9532f6020bb91a3f74cda3ec3dbf4542867fd2c6b4b1",
+              "teamName": "北京国安",
+              "rank": 1,
+              "played": 3,
+              "won": 1,
+              "drawn": 2,
+              "lost": 0,
+              "goalsFor": 4,
+              "goalsAgainst": 3,
+              "difference": 1,
+              "points": 5
+            },
+            {
+              "teamId": "t_0a236f29670248c2f1c1d27c53bb46715fb4051eb773870876ad62ec2ceec4f3",
+              "teamName": "上海申花",
+              "rank": 2,
+              "played": 3,
+              "won": 1,
+              "drawn": 1,
+              "lost": 1,
+              "goalsFor": 3,
+              "goalsAgainst": 2,
+              "difference": 1,
+              "points": 4
+            },
+            {
+              "teamId": "t_42c786a1c623c80e29435df3d064d91fefea1db91e63eb0106920c1e4be2bdff",
+              "teamName": "山东泰山",
+              "rank": 3,
+              "played": 3,
+              "won": 1,
+              "drawn": 1,
+              "lost": 1,
+              "goalsFor": 2,
+              "goalsAgainst": 3,
+              "difference": -1,
+              "points": 4
+            },
+            {
+              "teamId": "t_8168a837b644b46fa52b48995c81a327534de09a5722e2037cc9736c4eef37ea",
+              "teamName": "上海海港",
+              "rank": 4,
+              "played": 3,
+              "won": 1,
+              "drawn": 0,
+              "lost": 2,
+              "goalsFor": 3,
+              "goalsAgainst": 4,
+              "difference": -1,
+              "points": 3
+            }
+          ]
+        }
+      ],
+      "goals": [
+        {
+          "teamId": "t_74da04d4ae57b3ad957a9532f6020bb91a3f74cda3ec3dbf4542867fd2c6b4b1",
+          "teamName": "北京国安",
+          "playerId": "p_e7987fcebb4835f3550d92a3118620fd",
+          "playerName": "梁锐",
+          "number": 9,
+          "goals": 3,
+          "assists": 0,
+          "value": 3,
+          "rank": 1
+        },
+        {
+          "teamId": "t_42c786a1c623c80e29435df3d064d91fefea1db91e63eb0106920c1e4be2bdff",
+          "teamName": "山东泰山",
+          "playerId": "p_0fde0984c90d2787f9956c57c8e437f1",
+          "playerName": "任飞",
+          "number": 9,
+          "goals": 2,
+          "assists": 0,
+          "value": 2,
+          "rank": 2
+        },
+        {
+          "teamId": "t_0a236f29670248c2f1c1d27c53bb46715fb4051eb773870876ad62ec2ceec4f3",
+          "teamName": "上海申花",
+          "playerId": "p_6163cb8fac216a82f18ba5ab3a34730b",
+          "playerName": "江辰",
+          "number": 9,
+          "goals": 2,
+          "assists": 0,
+          "value": 2,
+          "rank": 2
+        },
+        {
+          "teamId": "t_8168a837b644b46fa52b48995c81a327534de09a5722e2037cc9736c4eef37ea",
+          "teamName": "上海海港",
+          "playerId": "p_b6ad0a9dd0523748c30348519b156670",
+          "playerName": "季扬",
+          "number": 9,
+          "goals": 2,
+          "assists": 0,
+          "value": 2,
+          "rank": 2
+        },
+        {
+          "teamId": "t_0a236f29670248c2f1c1d27c53bb46715fb4051eb773870876ad62ec2ceec4f3",
+          "teamName": "上海申花",
+          "playerId": "p_86495b9901460687103c4352e3e583b2",
+          "playerName": "顾远",
+          "number": 11,
+          "goals": 1,
+          "assists": 0,
+          "value": 1,
+          "rank": 5
+        },
+        {
+          "teamId": "t_74da04d4ae57b3ad957a9532f6020bb91a3f74cda3ec3dbf4542867fd2c6b4b1",
+          "teamName": "北京国安",
+          "playerId": "p_c83e4f25d2fd9b28f5ed3e5eee95c60e",
+          "playerName": "郑言",
+          "number": 11,
+          "goals": 1,
+          "assists": 0,
+          "value": 1,
+          "rank": 5
+        },
+        {
+          "teamId": "t_8168a837b644b46fa52b48995c81a327534de09a5722e2037cc9736c4eef37ea",
+          "teamName": "上海海港",
+          "playerId": "p_dbea564df70de47bf2114c6680d01a4d",
+          "playerName": "罗骁",
+          "number": 11,
+          "goals": 1,
+          "assists": 0,
+          "value": 1,
+          "rank": 5
+        }
+      ],
+      "assists": [
+        {
+          "teamId": "t_74da04d4ae57b3ad957a9532f6020bb91a3f74cda3ec3dbf4542867fd2c6b4b1",
+          "teamName": "北京国安",
+          "playerId": "p_4c1a99b6f04f6fea9117b43d8c72b76d",
+          "playerName": "韩清",
+          "number": 10,
+          "goals": 0,
+          "assists": 3,
+          "value": 3,
+          "rank": 1
+        },
+        {
+          "teamId": "t_8168a837b644b46fa52b48995c81a327534de09a5722e2037cc9736c4eef37ea",
+          "teamName": "上海海港",
+          "playerId": "p_4562f24c1e58cedae3632b6e4c2f1734",
+          "playerName": "尹哲",
+          "number": 10,
+          "goals": 0,
+          "assists": 2,
+          "value": 2,
+          "rank": 2
+        },
+        {
+          "teamId": "t_0a236f29670248c2f1c1d27c53bb46715fb4051eb773870876ad62ec2ceec4f3",
+          "teamName": "上海申花",
+          "playerId": "p_664a4e26863732a1401d37dfcb52a307",
+          "playerName": "陈屹",
+          "number": 10,
+          "goals": 0,
+          "assists": 2,
+          "value": 2,
+          "rank": 2
+        },
+        {
+          "teamId": "t_42c786a1c623c80e29435df3d064d91fefea1db91e63eb0106920c1e4be2bdff",
+          "teamName": "山东泰山",
+          "playerId": "p_840e7120631bfa0c980aa04044579bd7",
+          "playerName": "廖扬",
+          "number": 10,
+          "goals": 0,
+          "assists": 2,
+          "value": 2,
+          "rank": 2
+        },
+        {
+          "teamId": "t_0a236f29670248c2f1c1d27c53bb46715fb4051eb773870876ad62ec2ceec4f3",
+          "teamName": "上海申花",
+          "playerId": "p_632d01b75d956be51362402baa775549",
+          "playerName": "沈屿",
+          "number": 8,
+          "goals": 0,
+          "assists": 1,
+          "value": 1,
+          "rank": 5
+        },
+        {
+          "teamId": "t_74da04d4ae57b3ad957a9532f6020bb91a3f74cda3ec3dbf4542867fd2c6b4b1",
+          "teamName": "北京国安",
+          "playerId": "p_b4ab98bda91254cba4c90ca76cf7a832",
+          "playerName": "姚安",
+          "number": 8,
+          "goals": 0,
+          "assists": 1,
+          "value": 1,
+          "rank": 5
+        },
+        {
+          "teamId": "t_8168a837b644b46fa52b48995c81a327534de09a5722e2037cc9736c4eef37ea",
+          "teamName": "上海海港",
+          "playerId": "p_d546f18096e86799b8a36b892360a490",
+          "playerName": "方泽",
+          "number": 8,
+          "goals": 0,
+          "assists": 1,
+          "value": 1,
+          "rank": 5
+        }
+      ],
+      "championTeamId": null,
+      "matches": [
+        {
+          "id": "m_d837e4b6c119c4cf1258a7a6b4232780",
+          "competitionId": "c_459dd3cd8295fdcfb605b7aefab39da3",
+          "stage": "group",
+          "round": 1,
+          "groupId": "A组",
+          "slot": 1,
+          "homeTeamId": "t_0a236f29670248c2f1c1d27c53bb46715fb4051eb773870876ad62ec2ceec4f3",
+          "awayTeamId": "t_8168a837b644b46fa52b48995c81a327534de09a5722e2037cc9736c4eef37ea",
+          "homeTeamName": "上海申花",
+          "awayTeamName": "上海海港",
+          "homeFrom": null,
+          "awayFrom": null,
+          "homeQualification": null,
+          "awayQualification": null,
+          "scheduledAt": "2026-11-27T01:00:00.000Z",
+          "venue": "上海社区示范球场（模拟场地）",
+          "status": "finished",
+          "homeScore": 2,
+          "awayScore": 0,
+          "penalties": null,
+          "updatedAt": "2026-11-29T08:45:41.250Z"
+        },
+        {
+          "id": "m_a245391705887b7a5035938b7df69e1c",
+          "competitionId": "c_459dd3cd8295fdcfb605b7aefab39da3",
+          "stage": "group",
+          "round": 1,
+          "groupId": "A组",
+          "slot": 2,
+          "homeTeamId": "t_74da04d4ae57b3ad957a9532f6020bb91a3f74cda3ec3dbf4542867fd2c6b4b1",
+          "awayTeamId": "t_42c786a1c623c80e29435df3d064d91fefea1db91e63eb0106920c1e4be2bdff",
+          "homeTeamName": "北京国安",
+          "awayTeamName": "山东泰山",
+          "homeFrom": null,
+          "awayFrom": null,
+          "homeQualification": null,
+          "awayQualification": null,
+          "scheduledAt": "2026-11-27T03:00:00.000Z",
+          "venue": "上海社区示范球场（模拟场地）",
+          "status": "finished",
+          "homeScore": 1,
+          "awayScore": 1,
+          "penalties": null,
+          "updatedAt": "2026-11-29T08:45:41.252Z"
+        },
+        {
+          "id": "m_67deaf6dd96f24ac3d12136528fb9794",
+          "competitionId": "c_459dd3cd8295fdcfb605b7aefab39da3",
+          "stage": "group",
+          "round": 2,
+          "groupId": "A组",
+          "slot": 1,
+          "homeTeamId": "t_0a236f29670248c2f1c1d27c53bb46715fb4051eb773870876ad62ec2ceec4f3",
+          "awayTeamId": "t_74da04d4ae57b3ad957a9532f6020bb91a3f74cda3ec3dbf4542867fd2c6b4b1",
+          "homeTeamName": "上海申花",
+          "awayTeamName": "北京国安",
+          "homeFrom": null,
+          "awayFrom": null,
+          "homeQualification": null,
+          "awayQualification": null,
+          "scheduledAt": "2026-11-28T01:00:00.000Z",
+          "venue": "上海社区示范球场（模拟场地）",
+          "status": "finished",
+          "homeScore": 1,
+          "awayScore": 1,
+          "penalties": null,
+          "updatedAt": "2026-11-29T08:45:41.254Z"
+        },
+        {
+          "id": "m_f68a643a839c49538e7875a137af369e",
+          "competitionId": "c_459dd3cd8295fdcfb605b7aefab39da3",
+          "stage": "group",
+          "round": 2,
+          "groupId": "A组",
+          "slot": 2,
+          "homeTeamId": "t_8168a837b644b46fa52b48995c81a327534de09a5722e2037cc9736c4eef37ea",
+          "awayTeamId": "t_42c786a1c623c80e29435df3d064d91fefea1db91e63eb0106920c1e4be2bdff",
+          "homeTeamName": "上海海港",
+          "awayTeamName": "山东泰山",
+          "homeFrom": null,
+          "awayFrom": null,
+          "homeQualification": null,
+          "awayQualification": null,
+          "scheduledAt": "2026-11-28T03:00:00.000Z",
+          "venue": "上海社区示范球场（模拟场地）",
+          "status": "finished",
+          "homeScore": 2,
+          "awayScore": 0,
+          "penalties": null,
+          "updatedAt": "2026-11-29T08:45:41.256Z"
+        },
+        {
+          "id": "m_71459ed3b4b3a930a226c8fe5a0c7227",
+          "competitionId": "c_459dd3cd8295fdcfb605b7aefab39da3",
+          "stage": "group",
+          "round": 3,
+          "groupId": "A组",
+          "slot": 1,
+          "homeTeamId": "t_0a236f29670248c2f1c1d27c53bb46715fb4051eb773870876ad62ec2ceec4f3",
+          "awayTeamId": "t_42c786a1c623c80e29435df3d064d91fefea1db91e63eb0106920c1e4be2bdff",
+          "homeTeamName": "上海申花",
+          "awayTeamName": "山东泰山",
+          "homeFrom": null,
+          "awayFrom": null,
+          "homeQualification": null,
+          "awayQualification": null,
+          "scheduledAt": "2026-11-29T01:00:00.000Z",
+          "venue": "上海社区示范球场（模拟场地）",
+          "status": "finished",
+          "homeScore": 0,
+          "awayScore": 1,
+          "penalties": null,
+          "updatedAt": "2026-11-29T08:45:41.258Z"
+        },
+        {
+          "id": "m_d5e83b79167e964572c77a0fcacf6761",
+          "competitionId": "c_459dd3cd8295fdcfb605b7aefab39da3",
+          "stage": "group",
+          "round": 3,
+          "groupId": "A组",
+          "slot": 2,
+          "homeTeamId": "t_8168a837b644b46fa52b48995c81a327534de09a5722e2037cc9736c4eef37ea",
+          "awayTeamId": "t_74da04d4ae57b3ad957a9532f6020bb91a3f74cda3ec3dbf4542867fd2c6b4b1",
+          "homeTeamName": "上海海港",
+          "awayTeamName": "北京国安",
+          "homeFrom": null,
+          "awayFrom": null,
+          "homeQualification": null,
+          "awayQualification": null,
+          "scheduledAt": "2026-11-29T03:00:00.000Z",
+          "venue": "上海社区示范球场（模拟场地）",
+          "status": "finished",
+          "homeScore": 1,
+          "awayScore": 2,
+          "penalties": null,
+          "updatedAt": "2026-11-29T08:45:41.260Z"
+        }
+      ]
+    }
+  },
+  "backup": {
+    "databaseRecords": 284,
+    "collections": 21,
+    "assets": 32,
+    "assetBytes": 1835811,
+    "localDirectory": ".tools/acceptance-20261129",
+    "privateFilesExcludedFromGit": true
+  },
+  "scope": "真实俱乐部名称仅用于模拟验收；虚构球员，预置资格不是实际报名或管理员审核。",
+  "plannedNewMaterialFiles": [
+    {
+      "cloudPath": "registration-materials/26878dd8d63c094a7783d1aa2639291b49ebe87331e808e3.png",
+      "bytes": 76333,
+      "sha256": "0a2071e120bae65d99083c7028c77308bd0e9a65b1ecacdd6b3277c1d45e27c1"
+    },
+    {
+      "cloudPath": "registration-materials/5357c361760a383f8418e75f933d47ef8017b259f70fe6fd.png",
+      "bytes": 78539,
+      "sha256": "f436bba93887019f1f8ec479a192db7c72dbcb3227a8960a294ff5f671eeccf5"
+    },
+    {
+      "cloudPath": "registration-materials/b76f4d6efc6bc51980fd007c62c716775afccaf0a7793720.png",
+      "bytes": 77133,
+      "sha256": "c4261549b7e4c694f5adb0bbee43c41f30dc70ada85fdd00ceaf5b04462992ec"
+    },
+    {
+      "cloudPath": "registration-materials/cfd7c7c0720cbbcf86655df8a573cd0ed8a9b5400f78b9af.png",
+      "bytes": 75118,
+      "sha256": "b66312ee753c60e2a3b6a2fa4e38ad3b2f63b9546b34b9b03ca1018251a0ef32"
+    },
+    {
+      "cloudPath": "registration-materials/01278dabd731645d1e3e527b7c4fd6b9e49e14c8e51f750f.png",
+      "bytes": 78889,
+      "sha256": "ec5db0e93042dd5a8ac8521191a944d229ec9c5bd9bfb07981b9651c05560eb6"
+    },
+    {
+      "cloudPath": "registration-materials/8161645ccaf2c20bfaf38a084636dc7492016cdebcbe74cc.png",
+      "bytes": 77428,
+      "sha256": "bd4f87fb4b099229bb49864159308b20905643955f84d2630b8fe5e97667fff4"
+    },
+    {
+      "cloudPath": "registration-materials/d7f2a1d0323087632d3773c28fe701b9b6033813427d789f.png",
+      "bytes": 79025,
+      "sha256": "1fa63d006265fb286d1b34e3466296281a384434aaa2dda8e84cea2c1c436dfa"
+    },
+    {
+      "cloudPath": "registration-materials/3677a47af2d5d8683063a923b64c8a8c2af4cc99310c8d4d.png",
+      "bytes": 77007,
+      "sha256": "aeb0491d96d1c8a7c7125654852b05c9d8baa96033b019bbe7f2f2f23131fbb7"
+    },
+    {
+      "cloudPath": "registration-materials/d0569c690f83d10a9162805342f66e9d529d52508711fd69.png",
+      "bytes": 76333,
+      "sha256": "0a2071e120bae65d99083c7028c77308bd0e9a65b1ecacdd6b3277c1d45e27c1"
+    },
+    {
+      "cloudPath": "registration-materials/9460d001fa6bd375ebb6c6b6eb3394100283841a5e056ce2.png",
+      "bytes": 78539,
+      "sha256": "f436bba93887019f1f8ec479a192db7c72dbcb3227a8960a294ff5f671eeccf5"
+    },
+    {
+      "cloudPath": "registration-materials/b99eca88888c1bf1805899477eac1cb78e1dbdc6dd901018.png",
+      "bytes": 77133,
+      "sha256": "c4261549b7e4c694f5adb0bbee43c41f30dc70ada85fdd00ceaf5b04462992ec"
+    },
+    {
+      "cloudPath": "registration-materials/3a86c12d1d39bb9182e7b347baeed193c55795ad8df61761.png",
+      "bytes": 75118,
+      "sha256": "b66312ee753c60e2a3b6a2fa4e38ad3b2f63b9546b34b9b03ca1018251a0ef32"
+    }
+  ],
+  "pendingTask": {
+    "taskId": "confirmation_cloud_db_write_doc_c4e21206-6ace-4605-9ba4-87237b091c5a",
+    "tool": "cloud_db_write_doc",
+    "purpose": "获取本轮清理维护锁；尚未发出业务删除／导入"
+  },
+  "localVerification": {
+    "dataAssociation": true,
+    "standingsParsed": 2,
+    "registrationDetailsParsed": 12,
+    "publicTeamsParsed": 8,
+    "searchParsed": true,
+    "checkedAt": "2026-11-29T08:57:42.806Z",
+    "scope": "本地隔离数据／契约检查；不代表云端导入或客户人工验收。"
+  },
+  "currentCloudMutation": "No business deletes, inserts, uploads or cache deletes issued"
+}
