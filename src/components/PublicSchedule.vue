@@ -5,9 +5,10 @@ defineOptions({ options: { virtualHost: true, styleIsolation: 'apply-shared' } }
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { listPublicCompetitions } from '@/services/competitions'
 import { listPublicMatches } from '@/services/matches'
-import { filterMatchSchedule, matchDate, matchStageLabels, matchStatusLabels, matchTime, type MatchSchedule, type MatchState } from '@/domain/match'
+import { filterMatchSchedule, matchDate, matchStageLabels, matchStatusLabels, matchTime, matchTeamBadge, type MatchSchedule, type MatchState } from '@/domain/match'
 import type { PublicCompetition } from '@/domain/competition'
 import AppIcon from '@/components/AppIcon.vue'
+import TeamBadge from '@/components/TeamBadge.vue'
 
 const competitions = ref<PublicCompetition[]>([])
 const competitionId = ref('')
@@ -122,7 +123,17 @@ onUnmounted(() => { ++competitionRequest; ++matchRequest })
       <template v-else>
         <scroll-view v-if="dates.length" scroll-x class="date-scroll" :scroll-into-view="selectedDate ? `schedule-date-${selectedDate}` : 'schedule-date-all'"><view class="date-strip"><button hover-class="none" role="button" tabindex="0" id="schedule-date-all" class="ui-button date-cell" :class="{ active: !selectedDate }" @click="chooseDate('')"><text>完整赛程</text><text class="date-number">全部日期</text><text class="date-indicator">{{ matches.length }} 场比赛</text></button><button hover-class="none" role="button" tabindex="0" v-for="date in dates" :id="`schedule-date-${date}`" :key="date" class="ui-button date-cell" :class="{ active: selectedDate === date }" @click="chooseDate(date)"><text>{{ weekday(date) }}</text><text class="date-number">{{ dateLabel(date) }}</text><text class="date-indicator">{{ matches.filter(match => matchDate(match.scheduledAt) === date).length }} 场比赛</text></button></view></scroll-view>
         <view class="schedule-day-heading"><text>{{ selectedDate ? `${dateLabel(selectedDate)} ${weekday(selectedDate)}` : '全部日期' }}</text><text class="muted small-text">{{ visibleMatches.length }} 场比赛</text></view>
-        <view v-if="visibleMatches.length" class="public-schedule-list"><view v-for="match in visibleMatches" :key="match.id" class="panel public-schedule-card" role="button" tabindex="0" @click="openMatch(match.id)"><view class="public-schedule-card-top"><text class="status-badge neutral">{{ matchStageLabels[match.stage] }} · 第{{ match.round }}轮</text><text class="status-badge" :class="{ neutral: match.status === 'postponed' }">{{ matchStatusLabels[match.status] }}</text></view><view class="public-schedule-teams"><view><text>{{ match.homeQualification && !match.homeTeamId ? `${match.homeQualification.groupId} 第${match.homeQualification.rank}名 · 待定` : teamLabel(match.homeTeamId, match.homeTeamName, match.homeFrom) }}</text><text class="muted small-text">主队</text></view><strong>{{ ['live', 'finished'].includes(match.status) ? `${match.homeScore} : ${match.awayScore}` : 'VS' }}</strong><view><text>{{ match.awayQualification && !match.awayTeamId ? `${match.awayQualification.groupId} 第${match.awayQualification.rank}名 · 待定` : teamLabel(match.awayTeamId, match.awayTeamName, match.awayFrom) }}</text><text class="muted small-text">客队</text></view></view><view class="public-schedule-meta"><text>{{ matchTime(match.scheduledAt) }}</text><text>{{ match.venue }}</text><text v-if="match.status === 'live' && match.result?.minute != null">进行中 {{ match.result.minute }}′</text><text v-if="match.penalties">点球 {{ match.penalties[0] }} : {{ match.penalties[1] }}</text><text v-if="match.groupId">{{ match.groupId }}</text></view></view></view>
+        <view v-if="visibleMatches.length" class="public-schedule-list">
+          <view v-for="match in visibleMatches" :key="match.id" class="panel public-schedule-card" role="button" tabindex="0" @click="openMatch(match.id)">
+            <view class="public-schedule-card-top"><text class="status-badge neutral">{{ matchStageLabels[match.stage] }} · 第{{ match.round }}轮</text><text class="status-badge" :class="{ neutral: match.status === 'postponed' }">{{ matchStatusLabels[match.status] }}</text></view>
+            <view class="public-schedule-teams">
+              <view class="public-schedule-team"><TeamBadge :team="matchTeamBadge(match, 'home')" :size="48"/><text class="public-schedule-team-name">{{ match.homeQualification && !match.homeTeamId ? `${match.homeQualification.groupId} 第${match.homeQualification.rank}名 · 待定` : teamLabel(match.homeTeamId, match.homeTeamName, match.homeFrom) }}</text><text class="muted small-text">主队</text></view>
+              <strong>{{ ['live', 'finished'].includes(match.status) ? `${match.homeScore} : ${match.awayScore}` : 'VS' }}</strong>
+              <view class="public-schedule-team"><TeamBadge :team="matchTeamBadge(match, 'away')" :size="48"/><text class="public-schedule-team-name">{{ match.awayQualification && !match.awayTeamId ? `${match.awayQualification.groupId} 第${match.awayQualification.rank}名 · 待定` : teamLabel(match.awayTeamId, match.awayTeamName, match.awayFrom) }}</text><text class="muted small-text">客队</text></view>
+            </view>
+            <view class="public-schedule-meta"><text>{{ matchTime(match.scheduledAt) }}</text><text>{{ match.venue }}</text><text v-if="match.status === 'live' && match.result?.minute != null">进行中 {{ match.result.minute }}′</text><text v-if="match.penalties">点球 {{ match.penalties[0] }} : {{ match.penalties[1] }}</text><text v-if="match.groupId">{{ match.groupId }}</text></view>
+          </view>
+        </view>
         <view v-else class="empty-state panel"><AppIcon name="calendar" tone="muted" :size="32" /><text class="h3">{{ matches.length ? '当前筛选下没有比赛' : '赛事尚未排赛' }}</text><text class="muted">{{ matches.length ? '可以切换日期、球队或状态查看其他赛程。' : '赛程发布后可在这里查看比赛安排。' }}</text><button hover-class="none" role="button" tabindex="0" v-if="matches.length" class="ui-button outline-button" @click="reset">清除筛选</button></view>
       </template>
     </template>

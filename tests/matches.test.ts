@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createMatchService } from '../cloudfunctions/adminAuth/matches.js'
 import { createRequire } from 'node:module'
-import { filterMatchSchedule, matchDate, matchTime, parseMatchPage } from '../src/domain/match'
+import { filterMatchSchedule, matchDate, matchTime, matchTeamBadge, parseMatch, parseMatchPage } from '../src/domain/match'
 const require = createRequire(import.meta.url)
 const { createMatchMemoryStore } = require('./helpers/match-store.cjs')
 const { registrationId } = require('../cloudfunctions/adminAuth/registration-model.js')
@@ -45,6 +45,73 @@ test('public schedule hides unpublished events and supports stable team filterin
   f.competitions.set(cid, { _id: cid, displayEnabled: false })
   assert.equal((await f.service({ action: 'matches.listPublic', competitionId: cid })).error.code, 'NOT_FOUND')
   assert.equal((await f.service({ action: 'matches.getPublic', id: 'm_' + 'a'.repeat(32) })).error.code, 'NOT_FOUND')
+})
+
+test('public schedule and detail expose scoped badge URLs and sign each team once per page', async () => {
+  const f = fixture()
+  for (const requestId of ['1', '2']) await f.service({ action: 'matches.create', requestId: requestId.repeat(32), form: f.form, token: 'admin-token' })
+  const badgeId = 'tb_' + '3'.repeat(32)
+  const path = `team-badges/files/${home}/${badgeId}/${'4'.repeat(48)}.png`
+  f.teams.set(home, { ...f.teams.get(home), name: '昆明队', badgeId, badgeFileId: `cloud://test/${path}`, contactPhone: 'private-phone' })
+  f.teams.set(away, { ...f.teams.get(away), name: '成都蓉城队' })
+  let signatures = 0
+  const storage = { path: (id: string) => id.replace('cloud://test/', ''), async link() { return `https://badges.example.test/home.png?signature=${++signatures}` } }
+  const service = createMatchService({ store: f.store, storage, authorize: async () => ({ ok: true }), logger: { error() {} } })
+  const page = await service({ action: 'matches.listPublic', competitionId: cid })
+  assert.equal(page.ok, true); assert.equal(signatures, 1)
+  const matches = parseMatchPage(page).matches
+  assert.equal(matches.length, 2)
+  assert.equal(matches[0].homeTeamBadgeUrl, 'https://badges.example.test/home.png?signature=1')
+  assert.equal(matches[0].awayTeamBadgeUrl, '')
+  assert.deepEqual(matchTeamBadge(matches[0], 'home'), { name: '昆明队', shortName: '昆明', badge: matches[0].homeTeamBadgeUrl })
+  assert.equal(JSON.stringify(page).includes('cloud://'), false)
+  assert.equal(JSON.stringify(page).includes('private-phone'), false)
+  const detail = await service({ action: 'matches.getPublic', id: matches[0].id })
+  assert.equal(parseMatch(detail.match).homeTeamBadgeUrl, 'https://badges.example.test/home.png?signature=2')
+  storage.link = async () => { throw new Error('storage unavailable') }
+  const broken = await service({ action: 'matches.getPublic', id: matches[0].id })
+  assert.equal(broken.ok, true); assert.equal(parseMatch(broken.match).homeTeamBadgeUrl, '')
+  f.teams.set(home, { ...f.teams.get(home), badgeFileId: `cloud://test/team-badges/files/${away}/${badgeId}/${'4'.repeat(48)}.png` })
+  let foreignSigned = false
+  storage.link = async () => { foreignSigned = true; return 'https://badges.example.test/foreign.png' }
+  assert.equal((await service({ action: 'matches.getPublic', id: matches[0].id })).match.homeTeamBadgeUrl, '')
+  assert.equal(foreignSigned, false)
+})
+
+test('badge payloads support old servers and unresolved participants without accepting unsafe URLs', async () => {
+  const f = fixture()
+  const response = await f.service({ action: 'matches.create', requestId: '1'.repeat(32), form: f.form, token: 'admin-token' })
+  const { homeTeamBadgeUrl, awayTeamBadgeUrl, ...legacy } = response.match
+  assert.equal(parseMatch(legacy).homeTeamBadgeUrl, undefined)
+  assert.equal(matchTeamBadge(parseMatch({ ...legacy, homeTeamId: null }), 'home'), undefined)
+  for (const value of ['http://example.test/a.png', 'javascript:alert(1)', 'https://user:pass@example.test/a.png', 'cloud://private/file', null, 12]) {
+    assert.throws(() => parseMatch({ ...legacy, homeTeamBadgeUrl: value }), /赛程服务返回异常/)
+    assert.throws(() => parseMatch({ ...legacy, awayTeamBadgeUrl: value }), /赛程服务返回异常/)
+  }
+  assert.throws(() => parseMatch({ ...legacy, homeTeamId: null, homeTeamBadgeUrl: 'https://badges.example.test/home.png' }), /赛程服务返回异常/)
+})
+
+test('resolved knockout participants keep the correct badges after a source result correction', async () => {
+  const { createBracketFixture } = require('./helpers/bracket-fixture.cjs')
+  const f = await createBracketFixture()
+  const memory = createMatchMemoryStore({ competitions: f.collections.competitions, teams: f.collections.teams, registrations: f.collections.registrations, records: f.collections.matches })
+  const badgeId = 'tb_' + '8'.repeat(32)
+  for (const n of [1, 2]) {
+    const id = f.tid(n), team = f.collections.teams.get(id)
+    f.collections.teams.set(id, { ...team, badgeId, badgeFileId: `cloud://test/team-badges/files/${id}/${badgeId}/${'8'.repeat(48)}.png` })
+  }
+  const service = createMatchService({ store: memory.store, storage: { path: (id: string) => id.replace('cloud://test/', ''), async link(id: string) { return `https://badges.example.test/${id.split('/')[5]}.png` } }, authorize: async () => ({ ok: true }), logger: { error() {} } })
+  const detail = async () => parseMatch((await service({ action: 'matches.getPublic', id: f.mid(11) })).match)
+  assert.equal(matchTeamBadge(await detail(), 'home'), undefined)
+  await f.result(1, 1, 0); await f.result(2, 1, 0)
+  assert.equal((await detail()).homeTeamId, f.tid(1))
+  assert.equal((await detail()).homeTeamBadgeUrl, `https://badges.example.test/${f.tid(1)}.png`)
+  await f.result(1, 0, 1)
+  const corrected = await detail()
+  assert.equal(corrected.homeTeamId, f.tid(2))
+  assert.equal(corrected.homeTeamBadgeUrl, `https://badges.example.test/${f.tid(2)}.png`)
+  const page = parseMatchPage(await service({ action: 'matches.listPublic', competitionId: f.cid(1) }))
+  assert.equal(page.matches.find(m => m.id === corrected.id)?.homeTeamBadgeUrl, corrected.homeTeamBadgeUrl)
 })
 
 test('schedule edits enforce optimistic versions and cannot move a match to another competition', async () => {

@@ -39,6 +39,9 @@ const teamRecords = new Map([
   [pending, { _id: pending, name: '尚未审核球队', district: '杨浦区', description: '', contactPhone: '021-33335555', status: 'active', version: 1, roster: [], createdAt: timestamp, updatedAt: timestamp, leaderUserId: 'u-pending' }],
 ])
 const users = new Map([['u-home', { nickname: '江湾领队' }], ['u-away', { nickname: '星火领队' }]])
+const badgeId = 'tb_' + '9'.repeat(32)
+teamRecords.set(home, { ...teamRecords.get(home), badgeId, badgeFileId: `cloud://matches-test/team-badges/files/${home}/${badgeId}/${'9'.repeat(48)}.png` })
+const badgeStorage = { path: id => id.replace('cloud://matches-test/', ''), async link() { return 'https://badges.example.test/home.png' } }
 const copy = value => value == null ? value : structuredClone(value)
 const registrationRecords = new Map([...teamRecords.values()].map(team => {
   const id = registrationId(cid, team._id)
@@ -54,7 +57,7 @@ const registrationService = createAdminRegistrationService({ authorize: token =>
 }, logger: { error() {} } })
 const teamService = createAdminTeamService({ authorize: token => auth({ action: 'session', token }), store: { async list(cursor, limit) { return [...teamRecords.values()].filter(record => !cursor || record._id > cursor).sort((a, b) => a._id.localeCompare(b._id)).slice(0, limit).map(copy) }, async read(id) { return copy(teamRecords.get(id)) }, async user(id) { return copy(users.get(id)) } }, logger: { error() {} } })
 const competitions = createCompetitionService({ store: competitionMemory.store, authorize: token => auth({ action: 'session', token }), now: () => now, logger: { error() {} } })
-const matches = createMatchService({ store: matchStore, authorize: token => auth({ action: 'session', token }), now: () => now, logger: { error() {} } })
+const matches = createMatchService({ store: matchStore, storage: badgeStorage, authorize: token => auth({ action: 'session', token }), now: () => now, logger: { error() {} } })
 const baseRouter = createApplicationRouter(auth, competitions)
 let failPublicRead = false
 const router = event => {
@@ -79,6 +82,9 @@ const publicServer = spawn('node', ['node_modules/@dcloudio/vite-plugin-uni/bin/
 let publicLog = ''; publicServer.stdout.on('data', chunk => { publicLog += chunk }); publicServer.stderr.on('data', chunk => { publicLog += chunk })
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'zh-CN', timezoneId: 'Asia/Shanghai', ignoreHTTPSErrors: true })
+const badgePng = await fs.readFile('src/static/teams/jiangwan.png')
+let brokenBadge = false
+await context.route('https://badges.example.test/**', route => brokenBadge ? route.fulfill({ status: 404, body: '' }) : route.fulfill({ status: 200, contentType: 'image/png', body: badgePng }))
 const admin = await context.newPage(), user = await context.newPage(); context.setDefaultTimeout(15_000)
 const errors = [], checks = []; for (const page of [admin, user]) page.on('pageerror', error => errors.push(error.message))
 const check = name => { checks.push(name); console.log(`PASS ${name}`) }
@@ -100,12 +106,27 @@ try {
     await new Promise(resolve => setTimeout(resolve, 200))
   }
   await user.goto(`${publicOrigin}/#/pages/index/index?tab=tournament`, { waitUntil: 'networkidle' }); await user.getByRole('button', { name: '真实赛程', exact: true }).click(); await user.locator('.public-schedule .schedule-picker').first().getByText('D06真实赛程联调赛', { exact: true }).waitFor(); await user.locator('.public-schedule-card').filter({ hasText: '2026-11-20 17:00' }).getByText('已延期', { exact: true }).waitFor(); assert.equal(await user.locator('.public-schedule-card').count(), 3); check('前台完整赛程读取公开赛事、真实队名、北京时间和延期状态')
+  const firstCard = user.locator('.public-schedule-card').filter({ hasText: '2026-11-20 17:00' })
+  await firstCard.locator('.team-badge img').evaluate(img => img.decode())
+  assert.equal(await firstCard.locator('.unknown-badge').innerText(), '徐汇')
+  check('真实赛程加载已上传队徽，未上传队徽的球队显示简称占位')
   await user.locator('.schedule-picker-control').nth(1).click(); await user.locator('.uni-picker-select:visible .uni-picker-item').getByText('徐汇星火', { exact: true }).click(); await user.locator('.schedule-day-heading').getByText('2 场比赛', { exact: true }).waitFor(); assert.equal(await user.locator('.public-schedule-card').count(), 2); check('单队筛选默认展示该队全部日期的比赛')
   await user.locator('#schedule-date-2026-11-21').click(); await user.locator('.schedule-day-heading').getByText('1 场比赛', { exact: true }).waitFor(); assert.match(await user.locator('.public-schedule-list').innerText(), /2026-11-21 01:00/); check('北京时间凌晨比赛归入正确日期')
   await user.locator('.filter-chips').getByRole('button', { name: '已延期', exact: true }).click(); await user.getByText('当前筛选下没有比赛', { exact: true }).waitFor(); await user.getByRole('button', { name: '清除筛选', exact: true }).click(); await user.locator('.schedule-day-heading').getByText('3 场比赛', { exact: true }).waitFor(); check('日期、球队和状态组合筛选及清除筛选可用')
   await user.locator('.filter-chips').getByRole('button', { name: '已延期', exact: true }).click(); await user.getByRole('button', { name: '刷新赛程', exact: true }).click(); await user.locator('.schedule-day-heading').getByText('1 场比赛', { exact: true }).waitFor(); check('刷新保留赛事与状态筛选')
   failPublicRead = true; await user.getByRole('button', { name: '刷新赛程', exact: true }).click(); await user.getByRole('button', { name: '重新加载赛程', exact: true }).waitFor(); assert.equal(await user.locator('.public-schedule-card').count(), 0); await user.getByRole('button', { name: '重新加载赛程', exact: true }).click(); await user.locator('.public-schedule-card').waitFor(); check('公开请求失败时不展示旧赛程，并支持重新加载')
   for (const width of [390, 320]) { await admin.setViewportSize({ width, height: 844 }); await user.setViewportSize({ width, height: 844 }); assert.equal(await admin.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true); assert.equal(await user.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true); await admin.screenshot({ path: `${out}/admin-${width}.png`, fullPage: true }); await user.screenshot({ path: `${out}/public-${width}.png`, fullPage: true }); check(`${width}px后台和前台赛程页面无横向溢出`) }
+  await user.locator('.public-schedule-card').click()
+  await user.locator('.match-detail-page').waitFor()
+  await user.locator('.detail-team .team-badge img').evaluate(img => img.decode())
+  assert.equal(await user.locator('.detail-team .unknown-badge').innerText(), '徐汇')
+  for (const width of [390, 320]) { await user.setViewportSize({ width, height: 844 }); assert.equal(await user.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true); await user.screenshot({ path: `${out}/detail-${width}.png`, fullPage: true }) }
+  check('赛程进入真实比赛详情后仍显示同一球队队徽，手机宽度无横向溢出')
+  brokenBadge = true
+  await user.reload({ waitUntil: 'networkidle' })
+  await user.locator('.detail-team .unknown-badge').getByText('江湾', { exact: true }).waitFor()
+  assert.equal(await user.locator('.detail-team .team-badge').count(), 0)
+  check('队徽图片失效时回退球队简称，比赛详情继续正常展示')
   assert.deepEqual(errors, [])
   await fs.writeFile(`${out}/report.json`, JSON.stringify({ checks, errors, validation: 'Isolated HTTPS API with transactional auth, competition, team and match stores; not cloud deployment evidence.', generatedAt: new Date().toISOString() }, null, 2))
   console.log(`Verified ${checks.length} D06 browser flows.`)

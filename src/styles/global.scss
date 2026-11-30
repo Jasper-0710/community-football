@@ -919,13 +919,11 @@ input { font: inherit; min-width: 0; }
 .public-schedule-card { display:flex; flex-direction:column; gap:16px; padding:20px; }
 .public-schedule-card-top { display:flex; justify-content:space-between; align-items:center; gap:12px; }
 .public-schedule-teams { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:18px; text-align:center; }
-.public-schedule-teams>view { display:flex; flex-direction:column; gap:5px; min-width:0; }
-.public-schedule-teams>view:first-child { text-align:right; }
-.public-schedule-teams>view:last-child { text-align:left; }
-.public-schedule-teams>view>text:first-child { font-size:18px; font-weight:650; overflow-wrap:anywhere; }
+.public-schedule-teams>.public-schedule-team { display:flex; align-items:center; flex-direction:column; gap:7px; min-width:0; }
+.public-schedule-team-name { width:100%; font-size:18px; font-weight:650; overflow-wrap:anywhere; }
 .public-schedule-teams>strong { color:#6c776e; font-size:14px; }
 .public-schedule-meta { display:flex; flex-wrap:wrap; justify-content:center; gap:8px 18px; padding-top:13px; border-top:1px solid #e5ebe3; color:#526257; font-size:14px; }
-@media(max-width:600px){ .schedule-live-toolbar { grid-template-columns:1fr; gap:13px; padding:15px; }.schedule-filter-heading { gap:7px; }.schedule-filter-label { font-size:14px; }.schedule-picker { min-height:48px; padding-left:14px; font-size:15px; }.public-schedule-card { padding:16px; }.public-schedule-teams { gap:8px; }.public-schedule-teams>view>text:first-child { font-size:16px; }.public-schedule-meta { justify-content:flex-start; gap:6px 12px; } }
+@media(max-width:600px){ .schedule-live-toolbar { grid-template-columns:1fr; gap:13px; padding:15px; }.schedule-filter-heading { gap:7px; }.schedule-filter-label { font-size:14px; }.schedule-picker { min-height:48px; padding-left:14px; font-size:15px; }.public-schedule-card { padding:16px; }.public-schedule-teams { gap:8px; }.public-schedule-team-name { font-size:16px; }.public-schedule-meta { justify-content:flex-start; gap:6px 12px; } }
 
 .public-standings { min-width:0; }
 .ranking-competition { padding:18px; margin-bottom:20px; }

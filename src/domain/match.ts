@@ -1,3 +1,6 @@
+import { safeBadgeUrl } from './team'
+import type { Team } from './types'
+
 export type MatchStage = 'group' | 'quarter' | 'semi' | 'final'
 export type MatchScheduleStatus = 'scheduled' | 'postponed'
 export type MatchResultState = 'live' | 'finished'
@@ -50,6 +53,7 @@ export interface MatchSchedule extends Omit<MatchScheduleForm, 'status'> {
   id: string; status: MatchState; homeScore: number | null; awayScore: number | null; updatedAt: string; version?: number; createdAt?: string
   penalties?: [number, number] | null; homeQualification?: GroupQualification | null; awayQualification?: GroupQualification | null
   homeTeamName?: string | null; awayTeamName?: string | null
+  homeTeamBadgeUrl?: string; awayTeamBadgeUrl?: string
   result?: SavedResult | null
 }
 export interface MatchSchedulePage<T = MatchSchedule> { matches: T[]; nextCursor: string | null }
@@ -121,6 +125,9 @@ export function parseMatch(value: unknown, admin = false): MatchSchedule {
     || v.status === 'finished' && v.stage !== 'group' && v.homeScore === v.awayScore && v.penalties == null
     || Object.prototype.hasOwnProperty.call(v, 'homeTeamName') && v.homeTeamName !== null && typeof v.homeTeamName !== 'string'
     || Object.prototype.hasOwnProperty.call(v, 'awayTeamName') && v.awayTeamName !== null && typeof v.awayTeamName !== 'string'
+    || v.homeTeamBadgeUrl !== undefined && v.homeTeamBadgeUrl !== '' && !safeBadgeUrl(v.homeTeamBadgeUrl)
+    || v.awayTeamBadgeUrl !== undefined && v.awayTeamBadgeUrl !== '' && !safeBadgeUrl(v.awayTeamBadgeUrl)
+    || v.homeTeamBadgeUrl && !v.homeTeamId || v.awayTeamBadgeUrl && !v.awayTeamId
     || admin && (!Number.isSafeInteger(v.version) || v.version < 1 || !iso(v.createdAt))) return invalid()
   const result = Object.prototype.hasOwnProperty.call(v, 'result') ? parseSavedResult(v.result) : undefined
   if (result && (result.state !== v.status || result.homeScore !== v.homeScore || result.awayScore !== v.awayScore || result.penalties?.[0] !== v.penalties?.[0] || result.penalties?.[1] !== v.penalties?.[1])) return invalid()
@@ -132,8 +139,15 @@ export function parseMatch(value: unknown, admin = false): MatchSchedule {
     awayQualification: v.awayQualification ? { groupId: v.awayQualification.groupId, rank: v.awayQualification.rank } : null,
     ...(Object.prototype.hasOwnProperty.call(v, 'homeTeamName') ? { homeTeamName: v.homeTeamName } : {}),
     ...(Object.prototype.hasOwnProperty.call(v, 'awayTeamName') ? { awayTeamName: v.awayTeamName } : {}),
+    ...(v.homeTeamBadgeUrl !== undefined ? { homeTeamBadgeUrl: v.homeTeamBadgeUrl } : {}),
+    ...(v.awayTeamBadgeUrl !== undefined ? { awayTeamBadgeUrl: v.awayTeamBadgeUrl } : {}),
     ...(Object.prototype.hasOwnProperty.call(v, 'result') ? { result } : {}),
     ...(admin ? { version: v.version, createdAt: v.createdAt } : {}) }
+}
+export function matchTeamBadge(match: MatchSchedule, side: 'home' | 'away'): Pick<Team, 'name' | 'shortName' | 'badge'> | undefined {
+  if (!match[`${side}TeamId`]) return undefined
+  const name = match[`${side}TeamName`] || '参赛球队'
+  return { name, shortName: Array.from(name).slice(0, 2).join(''), badge: match[`${side}TeamBadgeUrl`] || '' }
 }
 export function parseMatchPage(value: unknown, admin = false): MatchSchedulePage {
   const v = value as any

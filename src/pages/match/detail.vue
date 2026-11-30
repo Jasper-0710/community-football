@@ -32,8 +32,8 @@ async function loadRealMatch() {
   catch (value) { if(generation===realGeneration){realMatch.value = null; realError.value = value instanceof Error ? value.message : '暂时无法读取真实比赛详情。'} }
   finally { if (generation === realGeneration) realLoading.value = false }
 }
-function realTeam(id: string, name: string | null | undefined): Team {
-  return { id, name: name || '参赛球队', shortName: name || '球队', district: '', group: 'A', color: '#2c7a56', badge: '', founded: 0, description: '' }
+function realTeam(id: string, name: string | null | undefined, badge: string | undefined): Team {
+  return { id, name: name || '参赛球队', shortName: Array.from(name || '球队').slice(0, 2).join(''), district: '', group: 'A', color: '#2c7a56', badge: badge || '', founded: 0, description: '' }
 }
 const realEvents = computed<MatchEvent[]>(() => {
   const result = realMatch.value?.result
@@ -47,7 +47,7 @@ const realEvents = computed<MatchEvent[]>(() => {
 const realData = computed<Tournament | null>(() => {
   if (!realMatch.value) return data.value
   const source = realMatch.value, teams: Team[] = []
-  for (const [teamId, teamName] of [[source.homeTeamId, source.homeTeamName], [source.awayTeamId, source.awayTeamName]] as const) if (teamId && !teams.some(team => team.id === teamId)) teams.push(realTeam(teamId, teamName))
+  for (const [teamId, teamName, badgeUrl] of [[source.homeTeamId, source.homeTeamName, source.homeTeamBadgeUrl], [source.awayTeamId, source.awayTeamName, source.awayTeamBadgeUrl]] as const) if (teamId && !teams.some(team => team.id === teamId)) teams.push(realTeam(teamId, teamName, badgeUrl))
   const players: Player[] = []
   const allPlayers = source.result ? source.result.goals.flatMap(goal => [goal.scorer, goal.assist]).concat(source.result.cards.map(card => card.player), source.result.substitutions.flatMap(change => [change.playerIn, change.playerOut])).filter(Boolean) : []
   for (const player of allPlayers) {

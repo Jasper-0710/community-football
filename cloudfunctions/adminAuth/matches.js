@@ -2,6 +2,7 @@
 
 const { createHash } = require('node:crypto')
 const { calculateStandings, assertSchedule, protectResults, StandingsError } = require('./standings-engine')
+const { badgeView } = require('./team-badge-model')
 
 const PUBLIC_ACTIONS = ['matches.listPublic', 'matches.getPublic']
 const ACTIONS = [...PUBLIC_ACTIONS, 'matches.listAdmin', 'matches.create', 'matches.update']
@@ -81,14 +82,27 @@ function recordView(record, admin = false, includeResult = false) {
   if (admin) Object.assign(result, { version: record.version, createdAt: new Date(record.createdAt).toISOString() })
   return result
 }
-async function namedView(store, record, admin = false, resolved = record, includeResult = false) {
+// Keep signed badge URLs request-scoped: repeated teams in a schedule page only
+// require one lookup/signature, and a refresh can obtain a new URL.
+function teamReader(store, storage) {
+  const cache = new Map()
+  return id => {
+    if (!id || typeof store.team !== 'function') return Promise.resolve(null)
+    if (!cache.has(id)) cache.set(id, (async () => {
+      const team = await store.team(id)
+      return team ? { name: team.name || null, badgeUrl: (await badgeView(team, storage)).badgeUrl } : null
+    })())
+    return cache.get(id)
+  }
+}
+async function namedView(readTeam, record, admin = false, resolved = record, includeResult = false) {
   const result = recordView(record, admin, includeResult)
-  if (typeof store.team !== 'function') return result
   const [home, away] = await Promise.all([
-    resolved.homeTeamId ? store.team(resolved.homeTeamId) : null,
-    resolved.awayTeamId ? store.team(resolved.awayTeamId) : null,
+    readTeam(resolved.homeTeamId),
+    readTeam(resolved.awayTeamId),
   ])
-  return { ...result, ...(!admin ? { homeTeamId: resolved.homeTeamId, awayTeamId: resolved.awayTeamId } : {}), homeTeamName: home?.name || null, awayTeamName: away?.name || null }
+  return { ...result, ...(!admin ? { homeTeamId: resolved.homeTeamId, awayTeamId: resolved.awayTeamId } : {}), homeTeamName: home?.name || null, awayTeamName: away?.name || null,
+    homeTeamBadgeUrl: home?.badgeUrl || '', awayTeamBadgeUrl: away?.badgeUrl || '' }
 }
 async function checkRelated(store, form, matchId) {
   const competition = await store.competition(form.competitionId)
@@ -125,12 +139,13 @@ async function checkRelated(store, form, matchId) {
 
 // Writes validate related records inside the transaction. save(record, related)
 // also touches the competition and teams to serialize edits and dissolution.
-function createMatchService({ store, authorize, now = Date.now, logger = console }) {
+function createMatchService({ store, storage, authorize, now = Date.now, logger = console }) {
   return async event => {
     try {
       if (!object(event) || !ACTIONS.includes(event.action)) fail('INVALID_ARGUMENT', '不支持的比赛操作。')
       const publicOnly = PUBLIC_ACTIONS.includes(event.action)
       if (!publicOnly) { const auth = await authorize(event.token); if (!auth.ok) return auth }
+      const readTeam = teamReader(store, storage)
       const base = ['action', 'token', 'userInfo', 'tcbContext']
       if (event.action === 'matches.listPublic' || event.action === 'matches.listAdmin') {
         fields(event, [...base, 'competitionId', 'cursor', 'teamId'])
@@ -147,7 +162,8 @@ function createMatchService({ store, authorize, now = Date.now, logger = console
           : await store.list({ publicOnly, competitionId: event.competitionId, cursor: event.cursor || null, teamId: event.teamId || null, limit: 21 })
         if (publicOnly && rows.some(row => row.competitionId !== event.competitionId)) throw new Error('Public query returned another competition')
         const viewStore = snapshot ? { team: async id => snapshot.teams.get(id) } : store
-        return { ok: true, matches: await Promise.all(rows.slice(0, 20).map(row => namedView(viewStore, row, !publicOnly, resolved?.find(match => match._id === row._id) || row))), nextCursor: rows.length > 20 ? rows[19]._id : null }
+        const readPageTeam = teamReader(viewStore, storage)
+        return { ok: true, matches: await Promise.all(rows.slice(0, 20).map(row => namedView(readPageTeam, row, !publicOnly, resolved?.find(match => match._id === row._id) || row))), nextCursor: rows.length > 20 ? rows[19]._id : null }
       }
       if (event.action === 'matches.getPublic') {
         fields(event, [...base, 'id'])
@@ -157,7 +173,7 @@ function createMatchService({ store, authorize, now = Date.now, logger = console
         const match = snapshot ? calculateStandings(snapshot.competition, snapshot.matches, snapshot.teams).matches.find(match => match._id === event.id) : record
         const competition = snapshot?.competition || record && await store.competition(record.competitionId)
         if (!match || !competition || !competition.displayEnabled || !PUBLIC_STATUSES.includes(match.status)) fail('NOT_FOUND', '比赛不存在或暂未公开。')
-        return { ok: true, match: await namedView(snapshot ? { team: async id => snapshot.teams.get(id) } : store, match, false, match, true) }
+        return { ok: true, match: await namedView(teamReader(snapshot ? { team: async id => snapshot.teams.get(id) } : store, storage), match, false, match, true) }
       }
       if (event.action === 'matches.create') {
         fields(event, [...base, 'requestId', 'form'])
@@ -167,12 +183,12 @@ function createMatchService({ store, authorize, now = Date.now, logger = console
         return await store.transaction(matchId, async (existing, save, relatedStore = store) => {
           if (existing) {
             if (existing.creationFingerprint !== fingerprint) fail('CONFLICT', '这次排赛请求已保存，请刷新列表确认结果。')
-            return { ok: true, match: await namedView(store, existing, true), created: false }
+            return { ok: true, match: await namedView(readTeam, existing, true), created: false }
           }
           const related = await checkRelated(relatedStore, form, matchId)
           const record = { _id: matchId, ...form, creationFingerprint: fingerprint, version: 1, createdAt, updatedAt: createdAt }
           await save(record, related)
-          return { ok: true, match: await namedView(store, record, true), created: true }
+          return { ok: true, match: await namedView(readTeam, record, true), created: true }
         })
       }
       if (event.action === 'matches.update') {
@@ -187,7 +203,7 @@ function createMatchService({ store, authorize, now = Date.now, logger = console
           const related = await checkRelated(relatedStore, form, event.id)
           const updated = { ...record, ...form, version: record.version + 1, updatedAt: now() }
           await save(updated, related)
-          return { ok: true, match: await namedView(store, updated, true) }
+          return { ok: true, match: await namedView(readTeam, updated, true) }
         })
       }
       fail('INVALID_ARGUMENT', '不支持的比赛操作。')

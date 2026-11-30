@@ -117,10 +117,10 @@ const matchStore = {
     })
   },
 }
-const matches = createMatchService({ store: matchStore, authorize: token => service({ action: 'session', token }) })
 const standings = createStandingsService({ store: standingsStore, authorize: token => service({ action: 'session', token }) })
 const baseRouter = createApplicationRouter(service, competitions)
 const imageStorage = createStorageAdapter(cloud, process.env.TCB_ENV || cloud.getWXContext().ENV || process.env.SCF_NAMESPACE, tcb.init({env:tcb.SYMBOL_CURRENT_ENV}))
+const matches = createMatchService({ store: matchStore, storage: imageStorage, authorize: token => service({ action: 'session', token }) })
 const teams = createAdminTeamService({
   storage: imageStorage,
   authorize: token => service({ action: 'session', token }),
