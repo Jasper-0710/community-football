@@ -33,6 +33,64 @@ test('client rejects the same invisible/control characters as the cloud before t
   }
 })
 
+test('nickname reads and saves work when the mini-program runtime rejects Unicode property escapes', async () => {
+  const calls: any[] = []
+  function compatibleRegExp(pattern: string | RegExp, flags?: string) {
+    if (/\\[pP]\{/.test(String(pattern))) throw new SyntaxError('Invalid property name in character class')
+    return new RegExp(pattern, flags)
+  }
+  function load(file: string, require: (name: string) => unknown) {
+    const module = { exports: {} as any }
+    const source = fs.readFileSync(new URL(file, import.meta.url), 'utf8')
+    const compiled = transformSync(source, { loader: 'ts', format: 'cjs', target: 'es2015' }).code
+    // Reject both literal execution and constructors; Node itself supports the newer syntax.
+    const runtimeGuard = `
+      const regexPrototype = Object.getPrototypeOf(/(?:)/);
+      const nativeExec = regexPrototype.exec;
+      regexPrototype.exec = function(value) {
+        if (this.source.includes('\\\\p{') || this.source.includes('\\\\P{')) {
+          throw new SyntaxError('Invalid property name in character class');
+        }
+        return nativeExec.call(this, value);
+      };
+    `
+    vm.runInNewContext(runtimeGuard + compiled, { module, exports: module.exports, require, RegExp: compatibleRegExp })
+    return module.exports
+  }
+  const domain = load('../src/domain/user.ts', name => { throw new Error(`Unexpected import ${name}`) })
+  assert.equal(domain.validateNickname('鸿蒙球迷😀'), '鸿蒙球迷😀')
+  const service = load('../src/services/user-profile.ts', name => {
+    if (name === '@/domain/user') return domain
+    if (name === './wechat-cloud') return { callWechatCloudFunction: async (name: string, event: any) => {
+      calls.push({ name, event })
+      return { ok: true, profile: { ...profile, nickname: event.profile?.nickname ?? profile.nickname } }
+    } }
+    throw new Error(`Unexpected import ${name}`)
+  })
+  assert.equal((await service.getOrCreateUserProfile()).nickname, profile.nickname)
+  const nickname = '鸿蒙球迷😀'
+  assert.equal((await service.updateUserProfile(`  ${nickname}  `)).nickname, nickname)
+  assert.equal(calls[1].name, 'userProfile')
+  assert.equal(calls[1].event.profile.nickname, nickname)
+  for (const value of ['球\u200b迷', '球\u202e迷', '球\u{1d173}迷', '\ud800', '\udfff']) {
+    await assert.rejects(service.updateUserProfile(value), (error: any) => error.code === 'INVALID_NICKNAME')
+  }
+  assert.equal(calls.length, 2, 'invalid nicknames must not be sent to the cloud')
+})
+
+test('compatible nickname validation preserves the cloud Unicode categories across every code point', () => {
+  const forbidden = /[\p{Cc}\p{Cf}\p{Cs}]/u
+  for (let point = 0; point <= 0x10ffff; point++) {
+    const character = String.fromCodePoint(point)
+    const nickname = `球${character}迷`
+    if (forbidden.test(character)) {
+      assert.throws(() => validateNickname(nickname), error => code(error, 'INVALID_NICKNAME'), `U+${point.toString(16)}`)
+    } else {
+      assert.equal(validateNickname(nickname), nickname, `U+${point.toString(16)}`)
+    }
+  }
+})
+
 test('successful response creates a fresh public profile while stripping private identity and extra fields', () => {
   const server = { ...profile, openId: 'private-openid', appId: 'private-appid', teamIds: ['private-team'] }
   const parsed = parseUserProfileResponse({ ok: true, profile: server })
