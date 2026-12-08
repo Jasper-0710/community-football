@@ -118,6 +118,6 @@ onUnmounted(() => { clearInterval(interval); document.removeEventListener('visib
         </template>
       </section>
     </main>
-    <footer class="page-footer">中国社超上海赛区赛事平台 · 赛事管理后台 · GitHub 部署测试 · 20261208</footer>
+    <footer class="page-footer">中国社超上海赛区赛事平台 · 赛事管理后台</footer>
   </div>
 </template>
