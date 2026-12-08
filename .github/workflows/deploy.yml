@@ -1,0 +1,87 @@
+name: Deploy customer environment
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: '部署范围：web=后台+H5；functions=只更新下方云函数；all=网页+全部函数'
+        required: true
+        type: choice
+        default: web
+        options:
+          - web
+          - admin
+          - h5
+          - functions
+          - all
+      functions:
+        description: '附加/指定云函数，英文逗号分隔；只发网页时留空，例如 adminAuth,publicRead'
+        required: false
+        type: string
+        default: ''
+      version:
+        description: '发布版本号，可留空使用时间戳'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+# All releases to this environment queue, including releases from different branches.
+concurrency:
+  group: deploy-cloud1-d6gzg20x709d7f6c1
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Validate deployment credentials
+        env:
+          TENCENTCLOUD_SECRETID: ${{ secrets.TENCENTCLOUD_SECRETID }}
+          TENCENTCLOUD_SECRETKEY: ${{ secrets.TENCENTCLOUD_SECRETKEY }}
+          TENCENTCLOUD_SESSIONTOKEN: ${{ secrets.TENCENTCLOUD_SESSIONTOKEN }}
+        run: node --input-type=module -e "import {assertCredentials} from './scripts/deployment.mjs'; assertCredentials(process.env)"
+      - name: Test and freeze a release
+        id: prepare
+        env:
+          DEPLOY_TARGET: ${{ inputs.target }}
+          DEPLOY_FUNCTIONS: ${{ inputs.functions }}
+          DEPLOY_VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          args=("$DEPLOY_TARGET" --prepare)
+          if [ -n "$DEPLOY_FUNCTIONS" ]; then args+=(--functions "$DEPLOY_FUNCTIONS"); fi
+          if [ -n "$DEPLOY_VERSION" ]; then args+=(--version "$DEPLOY_VERSION"); fi
+          node scripts/deploy.mjs "${args[@]}"
+      - name: Deploy and verify the frozen release
+        env:
+          RELEASE_DIRECTORY: ${{ steps.prepare.outputs.release_directory }}
+          TENCENTCLOUD_SECRETID: ${{ secrets.TENCENTCLOUD_SECRETID }}
+          TENCENTCLOUD_SECRETKEY: ${{ secrets.TENCENTCLOUD_SECRETKEY }}
+          TENCENTCLOUD_SESSIONTOKEN: ${{ secrets.TENCENTCLOUD_SESSIONTOKEN }}
+        run: node scripts/deploy.mjs --release "$RELEASE_DIRECTORY"
+      - name: Archive package and deployment results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: customer-release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .tools/releases/*/manifest.json
+            .tools/releases/*/status.json
+            .tools/releases/*/cloudbaserc.json
+            .tools/releases/*/https-verification.json
+            .tools/releases/*/web/**
+            .tools/releases/*/cloudfunctions/**
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 30

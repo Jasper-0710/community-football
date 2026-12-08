@@ -1,0 +1,7 @@
+{
+  "envId": "cloud1-d6gzg20x709d7f6c1",
+  "region": "ap-shanghai",
+  "hostingDomain": "cloud1-d6gzg20x709d7f6c1-1526726605.tcloudbaseapp.com",
+  "siteOrigin": "https://cloud1-d6gzg20x709d7f6c1-1526726605.tcloudbaseapp.com",
+  "functions": ["adminAuth", "teamManagement", "userProfile", "publicRead", "healthCheck"]
+}
