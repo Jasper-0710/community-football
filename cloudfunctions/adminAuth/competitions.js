@@ -78,7 +78,10 @@ function checkRegistration(record) {
   if (record.registrationEnabled && (!record.registrationStartAt || !record.registrationEndAt)) fail('INVALID_ARGUMENT', '开启报名前请先设置报名开始和截止时间。')
 }
 
-/** store.list({publicOnly,cursor,limit}), store.read(id), store.transaction(id, callback). */
+/** store.list({publicOnly,cursor,before,limit}), store.read(id), store.transaction(id, callback).
+ * Admin lists use createdAt DESC, _id DESC; before holds the immutable cursor key.
+ * Public lists retain _id ASC. The wire cursor remains a competition ID.
+ */
 function createCompetitionService({ store, authorize, now = Date.now, logger = console }) {
   return async event => {
     try {
@@ -93,7 +96,13 @@ function createCompetitionService({ store, authorize, now = Date.now, logger = c
       if (event.action === 'competitions.listPublic' || event.action === 'competitions.listAdmin') {
         fields(event, [...base, 'cursor'])
         if (event.cursor != null && (typeof event.cursor !== 'string' || !ID.test(event.cursor))) fail('INVALID_ARGUMENT', '分页位置无效，请刷新赛事列表。')
-        const rows = await store.list({ publicOnly, cursor: event.cursor || null, limit: 21 })
+        let before = null
+        if (!publicOnly && event.cursor) {
+          const anchor = await store.read(event.cursor)
+          if (!anchor || anchor._id !== event.cursor || anchor.createdAt == null || !Number.isFinite(new Date(anchor.createdAt).getTime())) fail('CONFLICT', '分页位置已失效，请刷新赛事列表。')
+          before = { id: anchor._id, createdAt: anchor.createdAt }
+        }
+        const rows = await store.list({ publicOnly, cursor: event.cursor || null, before, limit: 21 })
         // Defense in depth: do not serialize hidden records even if the adapter returns one.
         if (publicOnly && rows.some(r => !r.displayEnabled)) throw new Error('Public query included private data')
         return { ok: true, competitions: rows.slice(0, 20).map(r => resultRecord(r, time, !publicOnly)), nextCursor: rows.length > 20 ? rows[19]._id : null }

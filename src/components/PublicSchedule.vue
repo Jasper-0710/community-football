@@ -63,7 +63,7 @@ async function loadMatches() {
     matches.value = all
     if (!teams.value.some(team => team[0] === selectedTeamId.value)) selectedTeamId.value = ''
   } catch (value) {
-    if (request === matchRequest) { matches.value = []; matchError.value = explain(value, '暂时无法获取真实赛程，请稍后重试。') }
+    if (request === matchRequest) { matches.value = []; matchError.value = explain(value, '暂时无法获取赛程信息，请稍后重试。') }
   } finally { if (request === matchRequest) loadingMatches.value = false }
 }
 async function loadCompetitions() {
@@ -98,10 +98,10 @@ onUnmounted(() => { ++competitionRequest; ++matchRequest })
 
 <template>
   <view class="public-schedule">
-    <view class="section-heading section-heading-box"><view><text class="section-title">真实赛程</text><text class="section-subtitle">来自已公开赛事的云端排赛，时间均为北京时间</text></view><button hover-class="none" role="button" tabindex="0" class="ui-button text-button" :disabled="loading || loadingMatches" @click="loadCompetitions">刷新赛程</button></view>
+    <view class="section-heading section-heading-box"><view><text class="section-title">赛程信息</text><text class="section-subtitle">来自已公开赛事的云端排赛，时间均为北京时间</text></view><button hover-class="none" role="button" tabindex="0" class="ui-button text-button" :disabled="loading || loadingMatches" @click="loadCompetitions">刷新赛程</button></view>
     <view v-if="loading" class="panel competition-empty"><text>正在读取公开赛事…</text></view>
     <view v-else-if="error" class="panel competition-empty" role="alert"><text>{{ error }}</text><button hover-class="none" role="button" tabindex="0" class="ui-button outline-button" @click="loadCompetitions">重新加载</button></view>
-    <view v-else-if="!competitions.length" class="panel competition-empty"><text class="h3">暂无公开赛事</text><text class="muted">赛事公开后，真实赛程会显示在这里。</text></view>
+    <view v-else-if="!competitions.length" class="panel competition-empty"><text class="h3">暂无公开赛事</text><text class="muted">赛事公开后，赛程信息会显示在这里。</text></view>
     <template v-else>
       <view class="schedule-live-toolbar">
         <view class="schedule-filter-field schedule-filter-field-primary">
@@ -118,7 +118,7 @@ onUnmounted(() => { ++competitionRequest; ++matchRequest })
         </view>
       </view>
       <view class="schedule-filters"><view class="filter-chips"><button hover-class="none" role="button" tabindex="0" class="ui-button filter-chip" :class="{ active: !selectedStatus }" @click="selectedStatus = ''">全部状态</button><button hover-class="none" role="button" tabindex="0" v-for="(label, status) in matchStatusLabels" :key="status" class="ui-button filter-chip" :class="{ active: selectedStatus === status }" @click="selectedStatus = status">{{ label }}</button></view><button hover-class="none" role="button" tabindex="0" class="ui-button text-button" @click="today">定位今天</button></view>
-      <view v-if="loadingMatches" class="panel competition-empty"><text>正在读取真实赛程…</text></view>
+      <view v-if="loadingMatches" class="panel competition-empty"><text>正在读取赛程信息…</text></view>
       <view v-else-if="matchError" class="panel competition-empty" role="alert"><text>{{ matchError }}</text><button hover-class="none" role="button" tabindex="0" class="ui-button outline-button" @click="loadMatches">重新加载赛程</button></view>
       <template v-else>
         <scroll-view v-if="dates.length" scroll-x class="date-scroll" :scroll-into-view="selectedDate ? `schedule-date-${selectedDate}` : 'schedule-date-all'"><view class="date-strip"><button hover-class="none" role="button" tabindex="0" id="schedule-date-all" class="ui-button date-cell" :class="{ active: !selectedDate }" @click="chooseDate('')"><text>完整赛程</text><text class="date-number">全部日期</text><text class="date-indicator">{{ matches.length }} 场比赛</text></button><button hover-class="none" role="button" tabindex="0" v-for="date in dates" :id="`schedule-date-${date}`" :key="date" class="ui-button date-cell" :class="{ active: selectedDate === date }" @click="chooseDate(date)"><text>{{ weekday(date) }}</text><text class="date-number">{{ dateLabel(date) }}</text><text class="date-indicator">{{ matches.filter(match => matchDate(match.scheduledAt) === date).length }} 场比赛</text></button></view></scroll-view>

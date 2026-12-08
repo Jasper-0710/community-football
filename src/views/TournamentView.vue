@@ -30,8 +30,8 @@ function reset() { selectedDate.value = data.value?.demoDate || ''; status.value
 function openTeam(id: string) { uni.navigateTo({ url: `/pages/team/detail?id=${id}` }) }
 </script>
 <template>
-  <view class="inner-page"><view class="page-heading"><view><text class="eyebrow">THE MATCHDAY</text><text class="page-title">每一场，都为热爱。</text><text class="page-description">赛事信息、真实赛程与晋级对阵读取云端数据；示例内容单独标注</text></view><view class="page-emblem"><AppIcon name="ball" :size="46" tone="green" /></view></view>
-    <view class="page-tabs"><button class="ui-button" :class="{ active: mode === 'competitions' }" @click="mode = 'competitions'">赛事信息</button><button hover-class="none" role="button" tabindex="0" class="ui-button" :class="{ active: mode === 'live-schedule' }" @click="mode = 'live-schedule'"><AppIcon name="calendar" :tone="mode === 'live-schedule' ? 'green' : 'muted'" :size="18" />真实赛程</button><button hover-class="none" role="button" tabindex="0" class="ui-button" :class="{ active: mode === 'schedule' }" @click="mode = 'schedule'"><AppIcon name="calendar" :tone="mode === 'schedule' ? 'green' : 'muted'" :size="18" />示例赛程</button><button hover-class="none" role="button" tabindex="0" class="ui-button" :class="{ active: mode === 'bracket' }" @click="mode = 'bracket'"><AppIcon name="bracket" :tone="mode === 'bracket' ? 'green' : 'muted'" :size="18" />晋级对阵</button><button role="button" tabindex="0" hover-class="none" class="ui-button" :class="{ active: mode === 'real-teams' }" @click="mode = 'real-teams'"><AppIcon name="heart" :tone="mode === 'real-teams' ? 'green' : 'muted'" :size="18"/>参赛球队</button><button hover-class="none" role="button" tabindex="0" class="ui-button" :class="{ active: mode === 'teams' }" @click="mode = 'teams'"><AppIcon name="users" :tone="mode === 'teams' ? 'green' : 'muted'" :size="18" />示例球队</button></view>
+  <view class="inner-page"><view class="page-heading"><view><text class="eyebrow">THE MATCHDAY</text><text class="page-title">每一场，都为热爱。</text><text class="page-description">赛事信息、赛程信息与晋级对阵读取云端数据；示例内容单独标注</text></view><view class="page-emblem"><AppIcon name="ball" :size="46" tone="green" /></view></view>
+    <view class="page-tabs tournament-tabs"><button class="ui-button" :class="{ active: mode === 'competitions' }" @click="mode = 'competitions'">赛事信息</button><button hover-class="none" role="button" tabindex="0" class="ui-button" :class="{ active: mode === 'live-schedule' }" @click="mode = 'live-schedule'"><AppIcon name="calendar" :tone="mode === 'live-schedule' ? 'green' : 'muted'" :size="18" />赛程信息</button><button hover-class="none" role="button" tabindex="0" class="ui-button" :class="{ active: mode === 'schedule' }" @click="mode = 'schedule'"><AppIcon name="calendar" :tone="mode === 'schedule' ? 'green' : 'muted'" :size="18" />示例赛程</button><button hover-class="none" role="button" tabindex="0" class="ui-button" :class="{ active: mode === 'bracket' }" @click="mode = 'bracket'"><AppIcon name="bracket" :tone="mode === 'bracket' ? 'green' : 'muted'" :size="18" />晋级对阵</button><button role="button" tabindex="0" hover-class="none" class="ui-button" :class="{ active: mode === 'real-teams' }" @click="mode = 'real-teams'"><AppIcon name="heart" :tone="mode === 'real-teams' ? 'green' : 'muted'" :size="18"/>参赛球队</button><button hover-class="none" role="button" tabindex="0" class="ui-button" :class="{ active: mode === 'teams' }" @click="mode = 'teams'"><AppIcon name="users" :tone="mode === 'teams' ? 'green' : 'muted'" :size="18" />示例球队</button></view>
     <CompetitionList v-if="mode === 'competitions'" />
     <PublicSchedule v-else-if="mode === 'live-schedule'" />
     <PublicTeamFinder v-else-if="mode === 'real-teams'" />
@@ -47,3 +47,10 @@ function openTeam(id: string) { uni.navigateTo({ url: `/pages/team/detail?id=${i
     <view v-else class="empty-state"><text>{{ error || '正在读取示例资料…' }}</text><button v-if="error" class="ui-button outline-button" @click="load">重新读取示例</button></view>
   </view>
 </template>
+
+<style scoped>
+/* Keep horizontal swiping without flashing scrollbars during the first layout. */
+.tournament-tabs { overflow-y: hidden; scrollbar-width: none; }
+.tournament-tabs::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.tournament-tabs > button { margin-bottom: 0; }
+</style>

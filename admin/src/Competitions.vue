@@ -70,7 +70,7 @@ onMounted(() => { void fetchRecords() })
       <div><span class="eyebrow">赛事运营</span><h1>赛事管理</h1><p class="muted">维护赛事资料，设置小程序展示与报名安排。</p></div>
       <div class="competition-actions"><button v-if="isDevelopment" class="secondary-button" :disabled="busy" @click="generateDemo">生成模拟赛事</button><button class="secondary-button" :disabled="busy" @click="fetchRecords()">刷新列表</button><button class="primary-button" :disabled="busy" @click="newForm">新建赛事</button></div>
     </div>
-    <div class="section-guide"><strong>赛事发布流程</strong><p>填写赛事资料 → 开启小程序展示 → 按报名时间开启报名。展示与报名可分别控制。</p></div>
+    <div class="section-guide"><strong>赛事发布流程</strong><p>填写赛事资料 → 开启小程序展示 → 按报名时间开启报名。展示与报名可分别控制。</p><p>列表按创建时间由新到旧显示，编辑赛事不会改变排序。</p></div>
     <p v-if="error" class="notice" role="alert">{{ error }}</p><p v-if="notice" class="notice success" role="status">{{ notice }}</p>
     <form v-if="formOpen" class="competition-form account-card" @submit.prevent="save">
       <div class="card-heading"><div><h2>{{ editing ? '编辑赛事' : '新建赛事' }}</h2><p class="muted">带 * 的内容为必填项，保存后生效。</p></div><button type="button" class="secondary-button" :disabled="busy" @click="formOpen = false">取消</button></div>

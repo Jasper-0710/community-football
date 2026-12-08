@@ -9,6 +9,7 @@ const { createStorageAdapter } = require('./registration-storage')
 const { createAdminService } = require('./service')
 const { createHttpHandler } = require('./http')
 const { createCompetitionService, createApplicationRouter, PUBLIC_ACTIONS } = require('./competitions')
+const { createCompetitionStore } = require('./competition-store')
 const { createMatchService, PUBLIC_ACTIONS: MATCH_PUBLIC_ACTIONS } = require('./matches')
 const { createStandingsService, PUBLIC_ACTIONS: STANDINGS_PUBLIC_ACTIONS } = require('./standings')
 const { createStandingsStore } = require('./standings-store')
@@ -43,23 +44,7 @@ const store = {
   },
 }
 const service = createAdminService({ store })
-const competitionStore = {
-  async list({ publicOnly, cursor, limit }) {
-    const where = { ...(publicOnly ? { displayEnabled: true } : {}), ...(cursor ? { _id: database.command.gt(cursor) } : {}) }
-    return (await database.collection('competitions').where(where).orderBy('_id', 'asc').limit(limit).get()).data
-  },
-  async read(id) { return (await database.collection('competitions').doc(id).get()).data },
-  async transaction(id, callback) {
-    return database.runTransaction(async tx => {
-      const ref = tx.collection('competitions').doc(id)
-      const { data } = await ref.get()
-      return callback(data, async record => {
-        const { _id, _openid, ...fields } = record
-        await ref.set({ data: fields })
-      })
-    })
-  },
-}
+const competitionStore = createCompetitionStore(database)
 const competitions = createCompetitionService({ store: competitionStore, authorize: token => service({ action: 'session', token }) })
 const standingsStore = createStandingsStore(database)
 const matchStore = {

@@ -5,9 +5,13 @@ function createCompetitionMemoryStore() {
   const copy = value => value == null ? value : JSON.parse(JSON.stringify(value))
   const store = {
     async read(id) { if (failures.read) throw new Error('read unavailable'); return copy(records.get(id)) },
-    async list({ publicOnly, cursor, limit }) {
+    async list({ publicOnly, cursor, before, limit }) {
       if (failures.list) throw new Error('list unavailable')
-      return [...records.values()].filter(r => (!publicOnly || r.displayEnabled) && (!cursor || r._id > cursor)).sort((a, b) => a._id.localeCompare(b._id)).slice(0, limit).map(copy)
+      const rows = [...records.values()]
+      if (publicOnly) return rows.filter(r => r.displayEnabled && (!cursor || r._id > cursor)).sort((a, b) => a._id.localeCompare(b._id)).slice(0, limit).map(copy)
+      const createdAt = r => new Date(r.createdAt).getTime()
+      return rows.filter(r => !before || createdAt(r) < createdAt(before) || createdAt(r) === createdAt(before) && r._id < before.id)
+        .sort((a, b) => createdAt(b) - createdAt(a) || b._id.localeCompare(a._id)).slice(0, limit).map(copy)
     },
     transaction(id, callback) {
       const operation = queue.then(async () => {

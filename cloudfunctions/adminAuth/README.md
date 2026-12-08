@@ -44,7 +44,7 @@ HTTP 访问使用 POST JSON；除 `login` 及明确列入白名单的赛事公�
 | --- | --- | --- |
 | competitions.listPublic | cursor可选 | 已展示赛事，最多20条、nextCursor |
 | competitions.getPublic | id | 已展示赛事；隐藏与不存在均NOT_FOUND |
-| competitions.listAdmin | token、cursor可选 | 全部赛事、版本与开关 |
+| competitions.listAdmin | token、cursor可选 | 全部赛事、版本与开关；按创建时间倒序，同刻按ID倒序 |
 | competitions.create | token、requestId、form | 赛事默认隐藏、报名关闭；相同请求幂等 |
 | competitions.update | token、id、expectedVersion、form | 编辑资料，版本递增；冲突不覆盖 |
 | competitions.visibility | token、id、expectedVersion、enabled | 独立展示开关 |
@@ -54,7 +54,7 @@ HTTP 访问使用 POST JSON；除 `login` 及明确列入白名单的赛事公�
 
 `requestId`为32位十六进制随机值，赛事ID为`c_`加requestId；创建指纹由云端计算。相同请求再次提交返回原记录，变更资料复用同一创建请求返回CONFLICT。编辑和开关须提供当前expectedVersion，事务内比较并递增。时间由服务端维护；报名状态依次为disabled/upcoming/open/closed，开始时开放、截止时关闭。
 
-`competitions`集合客户端直接读写必须为`{"read":false,"write":false}`，仅通过云函数读取。公开响应投影白名单字段，不返回创建指纹、版本和内部身份。列表按_id升序进行游标分页，公开查询同时过滤displayEnabled=true。建议索引为displayEnabled升序＋_id升序。
+`competitions`集合客户端直接读写必须为`{"read":false,"write":false}`，仅通过云函数读取。公开响应投影白名单字段，不返回创建指纹、版本和内部身份。公开列表按 `_id` 升序游标分页，同时过滤 `displayEnabled=true`，建议索引为 `displayEnabled` 升序＋`_id` 升序。后台列表按 `createdAt` 降序、`_id` 降序分页，建议对应组合索引；创建时间使用服务端写入值，编辑不会重排。`cursor`／`nextCursor` 仍为赛事 ID，服务端读取其创建时间作为翻页边界，游标失效返回 `CONFLICT` 并提示刷新。2026-12-08 此排序增量已完成本地验证，客户环境部署与索引核验仍待执行，详见[赛事开发说明](../../docs/COMPETITIONS_DEVELOPMENT.md)。
 
 D03已完成云端部署、集合私有权限验证、真实HTTPS网页4组与小程序模拟器8项检查；完整记录见开发日志。运行 `npm run test:competitions:browser` 可验证真实Vue页面、HTTPS处理器和隔离事务存储，不替代云数据库验证。
 

@@ -13,10 +13,11 @@ const TOKEN = 'a'.repeat(64)
 const requestId = 'a'.repeat(32), id = 'c_' + requestId
 function setup() {
   const memory = createCompetitionMemoryStore()
-  const service = createCompetitionService({ store: memory.store, authorize: async (token: string) => token === TOKEN ? { ok: true } : { ok: false, error: { code: 'UNAUTHORIZED' } }, now: () => Date.parse('2026-11-05T00:00:00Z'), logger: { error() {} } })
+  const clock = { value: Date.parse('2026-11-05T00:00:00Z') }
+  const service = createCompetitionService({ store: memory.store, authorize: async (token: string) => token === TOKEN ? { ok: true } : { ok: false, error: { code: 'UNAUTHORIZED' } }, now: () => clock.value, logger: { error() {} } })
   const call = (action: string, fields = {}) => service({ action: 'competitions.' + action, token: TOKEN, ...fields })
   const create = (fields = {}) => call('create', { requestId, form, ...fields })
-  return { ...memory, service, call, create }
+  return { ...memory, clock, service, call, create }
 }
 test('competition writes require real admin authorization, including expired and forged sessions', async () => {
   const clock = { value: Date.now() }
@@ -104,6 +105,52 @@ test('public pagination includes only published records without exposing admin f
   assert.equal(parseCompetitionPage(first).competitions.length,20)
   assert.equal((await s.call('listAdmin')).competitions.length,20)
   assert.equal((await s.call('listPublic', { cursor: 'invalid' })).error.code,'INVALID_ARGUMENT')
+})
+test('admin pages sort by creation time and keep equal timestamps stable across page boundaries', async () => {
+  const s = setup(), start = s.clock.value
+  for (let i = 45; i >= 1; i--) {
+    s.clock.value = start + (i <= 25 ? 2000 : i <= 40 ? 1000 : 0)
+    await s.create({ requestId: i.toString(16).padStart(32, '0'), form: { ...form, name: `赛事${i}` } })
+  }
+  const expected = [...Array.from({ length: 25 }, (_, i) => 25 - i), ...Array.from({ length: 15 }, (_, i) => 40 - i), 45, 44, 43, 42, 41].map(n => `赛事${n}`)
+  const pages = [], names = []; let cursor = null
+  do {
+    const page = await s.call('listAdmin', { cursor })
+    assert.equal(page.ok, true)
+    parseCompetitionPage(page, true)
+    pages.push(page.competitions.length); names.push(...page.competitions.map((c: any) => c.name)); cursor = page.nextCursor
+  } while (cursor)
+  assert.deepEqual(pages, [20, 20, 5]); assert.deepEqual(names, expected)
+  assert.equal(new Set(names).size, 45)
+})
+test('new creates appear first on refresh without moving the cursor or reordering edited events', async () => {
+  const s = setup(), start = s.clock.value
+  for (let i = 1; i <= 23; i++) {
+    s.clock.value = start + i * 1000
+    await s.create({ requestId: (100 - i).toString(16).padStart(32, '0'), form: { ...form, name: `赛事${i}` } })
+  }
+  const first = await s.call('listAdmin'), oldest = 'c_' + (99).toString(16).padStart(32, '0')
+  s.clock.value = start + 100_000
+  assert.equal((await s.call('update', { id: oldest, expectedVersion: 1, form: { ...form, name: '编辑后的旧赛事' } })).ok, true)
+  assert.equal(s.records.get(oldest).createdAt, start + 1000)
+  const latest = await s.create({ requestId: '0'.repeat(32), form: { ...form, name: '最新创建赛事' } })
+  const second = await s.call('listAdmin', { cursor: first.nextCursor })
+  assert.deepEqual(second.competitions.map((c: any) => c.name), ['赛事3', '赛事2', '编辑后的旧赛事'])
+  assert.equal(second.nextCursor, null)
+  assert.equal(new Set([...first.competitions, ...second.competitions].map(c => c.id)).size, 23)
+  const refreshed = await s.call('listAdmin')
+  assert.equal(refreshed.competitions[0].id, latest.competition.id)
+  assert.equal(refreshed.competitions[1].name, '赛事23')
+})
+test('invalid or lost admin cursor requires a refresh and never silently restarts pagination', async () => {
+  const s = setup(); await s.create()
+  assert.equal((await s.call('listAdmin', { cursor: 'invalid' })).error.code, 'INVALID_ARGUMENT')
+  assert.equal((await s.call('listAdmin', { cursor: 'c_' + 'b'.repeat(32) })).error.code, 'CONFLICT')
+  s.records.get(id).createdAt = null
+  assert.equal((await s.call('listAdmin', { cursor: id })).error.code, 'CONFLICT')
+  s.store.read = async () => { throw new Error('read unavailable') }
+  assert.equal((await s.call('listAdmin', { cursor: id })).error.code, 'SERVICE_UNAVAILABLE')
+  assert.equal((await s.service({ action: 'competitions.listAdmin', cursor: id })).error.code, 'UNAUTHORIZED')
 })
 test('storage errors roll back changes and fail closed for reads', async () => {
   const s=setup(); await s.create(); s.failures.write=true

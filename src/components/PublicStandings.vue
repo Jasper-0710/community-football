@@ -74,7 +74,24 @@ onUnmounted(() => { ++request })
         <view v-for="group in groups" :key="group.id" class="panel live-standing-group">
           <view class="section-heading"><text class="h2">{{ group.id }}</text><text class="status-badge" :class="{ neutral: !group.complete }">{{ group.complete ? '本组已完赛' : `已完赛 ${group.finishedMatches}/${group.expectedMatches}` }}</text></view>
           <text class="muted small-text standing-scroll-hint">左右滑动查看全部数据</text>
-          <scroll-view scroll-x class="live-table-scroll"><view class="live-standing-table"><view class="live-standing-row live-table-head"><text>排名</text><text>球队</text><text>赛</text><text>胜</text><text>平</text><text>负</text><text>进/失</text><text>净胜</text><text>积分</text></view><view v-for="row in group.rows" :key="row.teamId" class="live-standing-row"><text class="ranking-index">{{ row.rank }}</text><text class="live-standing-name">{{ row.teamName }}</text><text>{{ row.played }}</text><text>{{ row.won }}</text><text>{{ row.drawn }}</text><text>{{ row.lost }}</text><text>{{ row.goalsFor }}/{{ row.goalsAgainst }}</text><text>{{ row.difference > 0 ? '+' : '' }}{{ row.difference }}</text><text class="ranking-value">{{ row.points }}</text></view></view></scroll-view>
+          <scroll-view scroll-x class="live-table-scroll">
+            <view class="live-standing-table">
+              <view class="live-standing-row live-table-head">
+                <text>排名</text><text class="live-standing-name">球队</text>
+                <text>赛</text><text>胜</text><text>平</text><text>负</text>
+                <text>进/失</text><text>净胜</text><text>积分</text>
+              </view>
+              <view v-for="row in group.rows" :key="row.teamId" class="live-standing-row">
+                <text class="ranking-index">{{ row.rank }}</text>
+                <text class="live-standing-name">{{ row.teamName }}</text>
+                <text>{{ row.played }}</text><text>{{ row.won }}</text>
+                <text>{{ row.drawn }}</text><text>{{ row.lost }}</text>
+                <text>{{ row.goalsFor }}/{{ row.goalsAgainst }}</text>
+                <text>{{ row.difference > 0 ? '+' : '' }}{{ row.difference }}</text>
+                <text class="ranking-value">{{ row.points }}</text>
+              </view>
+            </view>
+          </scroll-view>
         </view>
         <view class="inline-note"><AppIcon name="info" :size="16" tone="muted" /><text>胜 {{ snapshot.rules.winPoints }} 分，平 {{ snapshot.rules.drawPoints }} 分，负 {{ snapshot.rules.lossPoints }} 分。依次比较积分、净胜球、进球数；仍相同则并列。晋级需该组完整赛程结束且名次唯一。</text></view>
       </template>

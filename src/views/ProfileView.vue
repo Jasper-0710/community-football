@@ -203,7 +203,7 @@ onBeforeUnmount(() => { ++avatarGeneration })
     </view>
     <view class="prototype-note">
       <AppIcon name="info" tone="green" :size="24" />
-      <view><text class="h3">当前开放的功能</text><text class="prototype-note-description">赛事、真实赛程、榜单、新闻搜索与报名已开放。真实球队支持账号云端收藏；游客收藏和演示球队记录保存在本机，个人外观也仅在本机生效。</text></view>
+      <view><text class="h3">当前开放的功能</text><text class="prototype-note-description">赛事、赛程信息、榜单、新闻搜索与报名已开放。真实球队支持账号云端收藏；游客收藏和演示球队记录保存在本机，个人外观也仅在本机生效。</text></view>
     </view>
   </view>
 </template>
