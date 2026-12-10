@@ -43,7 +43,7 @@ onUnmounted(() => { document.removeEventListener('keydown', handleDialogKey); if
 // #endif
 </script>
 <template>
-  <view class="overlay" @click.self="emit('close')"><view class="search-panel" role="dialog" aria-label="搜索赛事" aria-modal="true">
+  <view class="overlay" @click="emit('close')"><view class="search-panel" role="dialog" aria-label="搜索赛事" aria-modal="true" @click.stop>
     <view class="section-heading"><text class="h2">发现你的主场</text><button role="button" tabindex="0" hover-class="none" class="ui-button icon-button" aria-label="关闭搜索" @click="emit('close')"><AppIcon name="close" /></button></view>
     <view class="search-input"><AppIcon name="search" tone="muted"/><input v-model="query" :focus="true" :maxlength="40" placeholder="搜索球队、球员、比赛、新闻" confirm-type="search" aria-label="搜索球队、球员、比赛、新闻" @confirm="submit"/><button role="button" tabindex="0" v-if="query" class="ui-button icon-button small" aria-label="清空搜索" @click="query = ''"><AppIcon name="close" :size="16"/></button><button role="button" tabindex="0" class="ui-button text-button" @click="submit">搜索</button></view>
     <view class="category-filters search-kind-filters"><button role="button" tabindex="0" v-for="k in searchKinds" :key="k.id" class="ui-button filter-chip" :class="{ active: kind === k.id }" @click="kind = k.id">{{ k.label }}{{ page && k.id !== 'all' ? ` ${page.counts[k.id]}` : '' }}</button></view>
