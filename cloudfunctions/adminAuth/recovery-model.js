@@ -1,8 +1,9 @@
 'use strict'
 const { createHash } = require('node:crypto')
 const { calculateStandings, validateRules } = require('./standings-engine')
-const COLLECTIONS = ['users', 'leaderTeamBindings', 'teams', 'players', 'competitions', 'registrations', 'registrationFiles', 'matches', 'resultRevisions', 'newsArticles', 'newsImages', 'teamBadges', 'platformSettings', 'matchLiveEntries', 'matchLiveImages', 'evaluationConfigs', 'playerRatings', 'playerComments', 'playerAwards', 'platformImages']
-const MAX_RECORDS = 2000, MAX_BYTES = 2 * 1024 * 1024, MAX_CHANGES = 80, CHUNK_BYTES = 32768, MAX_ASSETS = 32, MAX_ASSET_BYTES = 32 * 1024 * 1024
+const COLLECTIONS = ['users', 'leaderTeamBindings', 'teams', 'players', 'competitions', 'registrations', 'registrationFiles', 'matches', 'resultRevisions', 'newsArticles', 'newsImages', 'teamBadges', 'platformSettings', 'matchLiveEntries', 'matchLiveImages', 'evaluationConfigs', 'playerRatings', 'playerComments', 'playerAwards', 'platformImages', 'activities', 'activityImages']
+// More small activity images fit within the existing total byte and mutation bounds.
+const MAX_RECORDS = 2000, MAX_BYTES = 2 * 1024 * 1024, MAX_CHANGES = 80, CHUNK_BYTES = 32768, MAX_ASSETS = 64, MAX_ASSET_BYTES = 32 * 1024 * 1024
 class RecoveryError extends Error { constructor(code, message) { super(message); this.code = code } }
 const fail = (code, message) => { throw new RecoveryError(code, message) }
 function canonical(value) { if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']'; if (value && typeof value === 'object') return '{' + Object.keys(value).sort().map(key => JSON.stringify(key) + ':' + canonical(value[key])).join(',') + '}'; return JSON.stringify(value) }
@@ -14,6 +15,8 @@ function validateData(data) {
   // Pre-F archives have exactly the original 19 collections. Only this known
   // addition may be absent; never silently accept missing/unknown business data.
   if (data && !Array.isArray(data) && !Object.hasOwn(data, 'platformImages')) data = {...data,platformImages:[]}
+  // Only the known pre-activities schema may omit BOTH new collections.
+  if (data && !Array.isArray(data) && !Object.hasOwn(data,'activities') && !Object.hasOwn(data,'activityImages')) data = {...data,activities:[],activityImages:[]}
   if (!data || Array.isArray(data) || Object.keys(data).length !== COLLECTIONS.length || COLLECTIONS.some(name => !Array.isArray(data[name]))) fail('INVALID_BACKUP', '备份集合范围或格式不完整。')
   let count = 0
   const maps = Object.fromEntries(COLLECTIONS.map(name => [name, new Map(data[name].map(row => [row?._id, row]))]))
@@ -43,6 +46,16 @@ function validateData(data) {
   for (const row of data.matches) { link('competitions', row.competitionId, '比赛赛事'); for (const side of ['home', 'away']) { link('teams', row[side+'TeamId'], '参赛球队'); const prior = link('matches', row[side+'From'], '晋级比赛'); if (prior && prior.competitionId !== row.competitionId) fail('INVALID_BACKUP', '晋级来源跨赛事。') } }
   for (const row of data.resultRevisions) link('matches', row.matchId, '赛果历史比赛')
   for (const row of data.newsArticles) { link('competitions', row.competitionId, '新闻赛事'); link('newsImages', row.coverImageId, '新闻封面'); for (const block of row.body || []) if (block.type === 'image') link('newsImages', block.imageId, '新闻图片') }
+  for (const row of data.activities) {
+    try {
+      const {validateActivityForm}=require('./activities')
+      const keys=['title','category','summary','organizer','contact','remark','coverUrl','coverImageId','groupUrl','groupImageId','registrationStartAt','registrationEndAt','startAt','endAt','location','body','status','displayEnabled','sortOrder']
+      validateActivityForm(Object.fromEntries(keys.map(k=>[k,row[k]])))
+      if(!/^a_[a-f0-9]{32}$/.test(row._id)||!Number.isSafeInteger(row.version)||row.version<1||!Number.isFinite(row.createdAt)||!Number.isFinite(row.updatedAt))throw new Error()
+    } catch { fail('INVALID_BACKUP','备份活动内容格式无效。') }
+    const ids=require('./activity-images').model.imageIds(row)
+    for(const id of ids){const file=link('activityImages',id,'活动图片');if(!file||file.activityId!==row._id||file.status!=='ready'||!file.referenced)fail('INVALID_BACKUP','备份活动图片归属或引用无效。')}
+  }
   for (const row of data.matchLiveEntries) { link('matches', row.matchId, '直播比赛'); for (const image of row.images || []) link('matchLiveImages', image.id || image.imageId, '直播图片') }
   for (const name of ['evaluationConfigs', 'playerRatings', 'playerComments', 'playerAwards']) for (const row of data[name]) { link('competitions', row.competitionId, '评价赛事'); if (name !== 'evaluationConfigs') link('matches', row.matchId, '评价比赛') }
   // Rankings are computed from facts, never imported as a separate stale table.
@@ -54,8 +67,8 @@ function assetIds(data) {
   for (const u of data.users) add(u.avatarFileId)
   for (const t of data.teams) add(t.badgeFileId)
   for (const r of data.registrations) for (const a of r.attachments || []) add(a.fileID)
-  for (const name of ['registrationFiles', 'newsImages', 'teamBadges', 'matchLiveImages', 'platformImages']) for (const row of data[name]) if (row.status === 'ready') add(row.fileID)
-  if (ids.size > MAX_ASSETS) fail('LIMIT_EXCEEDED', '本轮备份最多支持32个最终文件，请先安排分批归档方案。')
+  for (const name of ['registrationFiles', 'newsImages', 'teamBadges', 'matchLiveImages', 'platformImages', 'activityImages']) for (const row of data[name] || []) if (row.status === 'ready') add(row.fileID)
+  if (ids.size > MAX_ASSETS) fail('LIMIT_EXCEEDED', '本轮备份最多支持64个最终文件，请先安排分批归档方案。')
   return [...ids].sort()
 }
 function materialize(target, current) {

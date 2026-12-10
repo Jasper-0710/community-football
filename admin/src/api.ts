@@ -11,6 +11,7 @@ import { parseNewsArticle, parseNewsPage, parseSearchPage, parseContentOverview,
 import { parseNewsImage, parseNewsImageConfig, parseNewsImageUpload, parseNewsImageCleanup } from '../../src/domain/news-image'
 import { parseLiveEntry, parseLivePage, parseLiveUploadedImage, parseLiveImageUpload, parseLiveImageCleanup, type LiveForm } from '../../src/domain/match-live'
 import { parseEvaluationAdmin, parseEvaluationConfig, type EvaluationAdmin, type EvaluationConfig } from '../../src/domain/evaluation'
+import { parseActivity, parseActivityPage, parseActivityMutation, parseActivityImage, validActivityImageId, type ActivityFilters, type ActivityForm } from '../../src/domain/activity'
 export interface AdminSession {
   admin: { username: string; displayName: string; role: 'admin' }
   expiresAt: string
@@ -60,6 +61,16 @@ export function createAdminApi(baseUrl: string, fetcher: typeof fetch = fetch, t
     } finally { clearTimeout(timer) }
   }
   return {
+    async activities(token:string,filters:ActivityFilters={},cursor?:string){return parseActivityPage(await request('activities.listAdmin',{...filters,...(cursor?{cursor}:{})},token),true)},
+    async activity(token:string,id:string){const a=parseActivity((await request('activities.getAdmin',{id},token)).activity,true,true);if(a.id!==id)throw new AdminApiError('INVALID_RESPONSE','活动与本次请求不匹配。');return a},
+    async createActivity(token:string,requestId:string,form:ActivityForm){return parseActivityMutation(await request('activities.create',{requestId,form},token))},
+    async updateActivity(token:string,id:string,expectedVersion:number,requestId:string,form:ActivityForm){return parseActivityMutation(await request('activities.update',{id,expectedVersion,requestId,form},token))},
+    async activityImageConfig(token:string){return parseNewsImageConfig(await request('activities.images.config',{},token))},
+    async startActivityImage(token:string,fields:{activityId:string;requestId:string;name:string;size:number;mime:string;sha256:string}){return parseNewsImageUpload(await request('activities.images.start',fields,token),validActivityImageId)},
+    async activityImageChunk(token:string,id:string,index:number,data:string){const r=await request('activities.images.chunk',{id,index,data},token);if(r.index!==index)throw new AdminApiError('INVALID_RESPONSE','图片分片回执异常。')},
+    async finishActivityImage(token:string,id:string){return parseActivityImage((await request('activities.images.finish',{id},token)).image)},
+    async activityImage(token:string,id:string,activityId:string){const image=parseActivityImage((await request('activities.images.get',{id,activityId},token)).image);if(image.id!==id||image.activityId!==activityId)throw new AdminApiError('INVALID_RESPONSE','活动图片与请求不匹配。');return image},
+    async cleanupActivityImages(token:string,dryRun=true,cursor?:string){const r=parseNewsImageCleanup(await request('activities.images.cleanup',{dryRun,...(cursor?{cursor}:{})},token),validActivityImageId);if(r.dryRun!==dryRun)throw new AdminApiError('INVALID_RESPONSE','图片清理回执异常。');return r},
     async backupStatus(token:string){return parseBackupStatus(await request('backup.status',{},token))},
     async backups(token:string){const r=await request('backup.list',{},token);if(!Array.isArray(r.backups)||r.backups.length>30)throw new BackupClientError();return r.backups.map(parseBackup)},
     async createBackup(token:string,requestId:string){return parseBackup((await request('backup.create',{requestId},token)).backup)},

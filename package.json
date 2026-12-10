@@ -37,6 +37,7 @@
     "test:bracket:browser": "node scripts/verify-bracket.mjs",
     "test:result-restore:browser": "node scripts/verify-result-restore.mjs",
     "test:content:browser": "node scripts/verify-content.mjs",
+    "test:activities:browser": "node scripts/verify-activities.mjs",
     "test:directory:browser": "node scripts/verify-directory.mjs",
     "test:settings:browser": "node scripts/verify-settings.mjs",
     "test:favorites:browser": "node scripts/verify-favorites.mjs",

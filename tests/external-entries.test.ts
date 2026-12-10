@@ -150,7 +150,7 @@ test('F backup and restore preserve image bytes and references, and pre-F 19-col
  const service=createRecoveryService({...f,authorize:async()=>({ok:true,admin:{username:'admin'}}),enabled:true,probe:async()=>true,logger:{error(){}}})
  const saved=await service({action:'backup.create',token,requestId:'1'.repeat(32)});assert.equal(saved.ok,true);assert.equal(saved.backup.assetCount,1)
  f.collections.platformSettings.get('primary').form.external.insurance.enabled=false
- const preview=await service({action:'backup.preview',token,id:saved.backup.id,digest:saved.backup.digest});assert.equal(preview.ok,true);assert.equal(preview.plan.summary.length,20)
+ const preview=await service({action:'backup.preview',token,id:saved.backup.id,digest:saved.backup.digest});assert.equal(preview.ok,true);assert.equal(preview.plan.summary.length,M.COLLECTIONS.length)
  const applied=await service({action:'backup.apply',token,planId:preview.plan.id,confirmation:preview.plan.confirmation});assert.equal(applied.ok,true)
  assert.equal(f.collections.platformSettings.get('primary').form.external.insurance.enabled,true);assert.equal(f.files.has(fileID),true)
  assert.deepEqual(M.assetIds(await f.store.snapshot()),[fileID])

@@ -10,7 +10,8 @@ import { parseLivePage } from '../domain/match-live'
 import { parsePlatformSettings } from '../domain/platform-settings'
 import { parseEvaluationPublic } from '../domain/evaluation'
 import { parsePublicHome, parseTeamProfile, parseFullPlayerProfile } from '../domain/directory'
-const actions = new Set(['competitions.listPublic','competitions.getPublic','matches.listPublic','matches.getPublic','standings.getPublic','news.listPublic','news.getPublic','search.public','search.suggestions','directory.teamPublic','directory.playerPublic','directory.homePublic','directory.teamProfilePublic','directory.playerProfilePublic','live.listPublic','settings.getPublic'])
+import { parseActivity, parseActivityPage } from '../domain/activity'
+const actions = new Set(['competitions.listPublic','competitions.getPublic','matches.listPublic','matches.getPublic','standings.getPublic','news.listPublic','news.getPublic','search.public','search.suggestions','directory.teamPublic','directory.playerPublic','directory.homePublic','directory.teamProfilePublic','directory.playerProfilePublic','live.listPublic','settings.getPublic','activities.listPublic','activities.getPublic'])
 function sanitize(data: Record<string,unknown>, raw: any): any {
   if (raw?.ok !== true) throw new PublicReadError(raw?.error?.code || 'INVALID_RESPONSE', raw?.error?.message || '公开服务返回异常，请重试。')
   const wrap = (fields: object) => ({ ok:true,...fields })
@@ -21,6 +22,8 @@ function sanitize(data: Record<string,unknown>, raw: any): any {
     case 'matches.getPublic': { const m = parseMatch(raw.match); if(m.id!==data.id)break; return wrap({match:m}) }
     case 'standings.getPublic': { const s = parseStandings(raw); if(s.competitionId!==data.competitionId)break; return wrap(s) }
     case 'news.listPublic': return wrap(parseNewsPage(raw))
+    case 'activities.listPublic': return wrap(parseActivityPage(raw))
+    case 'activities.getPublic': { const a=parseActivity(raw.activity,false,true);if(a.id!==data.id)break;return wrap({activity:a}) }
     case 'news.getPublic': { const a = parseNewsArticle(raw.article,false,true); if(a.id!==data.id)break; return wrap({article:a}) }
     case 'search.public': return wrap(parseSearchPage(raw))
     case 'search.suggestions': if(Array.isArray(raw.words)&&raw.words.length<=8&&raw.words.every((word:unknown)=>typeof word==='string'&&word.trim()&&Array.from(word).length<=40))return wrap({words:[...new Set(raw.words)]}); break

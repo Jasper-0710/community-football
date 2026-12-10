@@ -1,8 +1,8 @@
 'use strict'
 const { createHash } = require('node:crypto')
 const TTL = 120000, MAX_BYTES = 512 * 1024
-const ACTIONS = ['competitions.listPublic','competitions.getPublic','matches.listPublic','matches.getPublic','standings.getPublic','news.listPublic','news.getPublic','search.public','search.suggestions','directory.teamPublic','directory.playerPublic','directory.homePublic','directory.teamProfilePublic','directory.playerProfilePublic','live.listPublic','settings.getPublic']
-const ALLOWED = ['action','id','competitionId','matchId','teamId','cursor','category','query','kind']
+const ACTIONS = ['competitions.listPublic','competitions.getPublic','matches.listPublic','matches.getPublic','standings.getPublic','news.listPublic','news.getPublic','search.public','search.suggestions','directory.teamPublic','directory.playerPublic','directory.homePublic','directory.teamProfilePublic','directory.playerProfilePublic','live.listPublic','settings.getPublic','activities.listPublic','activities.getPublic']
+const ALLOWED = ['action','id','competitionId','matchId','teamId','cursor','category','query','kind','dateFrom','dateTo']
 function query(event) {
   const data = Object.fromEntries(Object.entries(event || {}).filter(([key])=>!['userInfo','tcbContext'].includes(key)))
   if (!ACTIONS.includes(data.action) || Object.keys(data).some(key=>!ALLOWED.includes(key)) || Buffer.byteLength(JSON.stringify(data))>2048) return null
