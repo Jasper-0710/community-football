@@ -5,14 +5,14 @@ import vm from 'node:vm'
 import { transformSync } from 'esbuild'
 import { computed, ref } from 'vue'
 import {
-  avatarFormat, MAX_AVATAR_BYTES, parseUserProfileResponse, UserProfileError, validateNickname,
+  avatarFormat, MAX_AVATAR_BYTES, parseUserProfileResponse, UserProfileError, validateNickname, validatePhone,
 } from '../src/domain/user'
 import { prepareAvatarUpload } from '../src/services/user-profile'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j5mQAAAAASUVORK5CYII=', 'base64')
 const profile = {
   id: 'a'.repeat(64), nickname: '上海球迷', avatarFileId: '', avatarUrl: '', avatarUploadEnabled: false,
-  role: 'user', createdAt: '2026-11-04T08:00:00.000Z', updatedAt: '2026-11-04T08:01:00.000Z',
+  role: 'user', phone: '', activityVerifier: false, createdAt: '2026-11-04T08:00:00.000Z', updatedAt: '2026-11-04T08:01:00.000Z',
 }
 
 function code(error: unknown, expected: string): boolean {
@@ -63,7 +63,7 @@ test('nickname reads and saves work when the mini-program runtime rejects Unicod
     if (name === '@/domain/user') return domain
     if (name === './wechat-cloud') return { callWechatCloudFunction: async (name: string, event: any) => {
       calls.push({ name, event })
-      return { ok: true, profile: { ...profile, nickname: event.profile?.nickname ?? profile.nickname } }
+      return { ok: true, profile: { ...profile, nickname: event.profile?.nickname ?? profile.nickname, phone: event.profile?.phone ?? profile.phone } }
     } }
     throw new Error(`Unexpected import ${name}`)
   })
@@ -76,6 +76,15 @@ test('nickname reads and saves work when the mini-program runtime rejects Unicod
     await assert.rejects(service.updateUserProfile(value), (error: any) => error.code === 'INVALID_NICKNAME')
   }
   assert.equal(calls.length, 2, 'invalid nicknames must not be sent to the cloud')
+  assert.equal(validatePhone('+86 138-0000-0000'), '+8613800000000')
+  assert.equal(validatePhone('  '), '')
+  assert.equal((await service.updateUserProfile(nickname, undefined, '+86 138-0000-0000')).phone, '+8613800000000')
+  assert.equal(calls[2].event.profile.phone, '+8613800000000')
+  for (const phone of ['123456', '138abc00000', '++13800000000']) {
+    assert.throws(() => validatePhone(phone), error => error instanceof Error && 'code' in error && error.code === 'INVALID_PHONE')
+    await assert.rejects(service.updateUserProfile(nickname, undefined, phone), (error: any) => error.code === 'INVALID_PHONE')
+  }
+  assert.equal(calls.length, 3, 'invalid phone values must not be sent to the cloud')
 })
 
 test('compatible nickname validation preserves the cloud Unicode categories across every code point', () => {
@@ -124,7 +133,7 @@ test('missing fields, unknown roles and invalid dates cannot establish client lo
     delete incomplete[field]
     assert.throws(() => parseUserProfileResponse({ ok: true, profile: incomplete }), error => code(error, 'INVALID_RESPONSE'), field)
   }
-  for (const changes of [{ role: 'superuser' }, { role: 1 }, { createdAt: 'not a date' }, { updatedAt: null }, { nickname: 123 }]) {
+  for (const changes of [{ role: 'superuser' }, { role: 1 }, { createdAt: 'not a date' }, { updatedAt: null }, { nickname: 123 }, { phone: '123456' }, { activityVerifier: 'true' }]) {
     assert.throws(() => parseUserProfileResponse({ ok: true, profile: { ...profile, ...changes } }), error => code(error, 'INVALID_RESPONSE'))
   }
 })

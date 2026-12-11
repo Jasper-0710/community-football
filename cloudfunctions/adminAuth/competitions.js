@@ -1,6 +1,7 @@
 'use strict'
 
 const { createHash } = require('node:crypto')
+const { keyword, dayRange } = require('./admin-list-filters')
 const PUBLIC_ACTIONS = ['competitions.listPublic', 'competitions.getPublic']
 const ACTIONS = [...PUBLIC_ACTIONS, 'competitions.listAdmin', 'competitions.create', 'competitions.update', 'competitions.visibility', 'competitions.registration']
 const ID = /^c_[a-f0-9]{32}$/
@@ -94,7 +95,8 @@ function createCompetitionService({ store, authorize, now = Date.now, logger = c
       const base = ['action', 'token', 'userInfo', 'tcbContext']
       const time = now()
       if (event.action === 'competitions.listPublic' || event.action === 'competitions.listAdmin') {
-        fields(event, [...base, 'cursor'])
+        fields(event, [...base, 'cursor', ...(publicOnly ? [] : ['keyword', 'from', 'to'])])
+        const filters = publicOnly ? undefined : { keyword: keyword(event.keyword, '赛事名称', 80, fail), ...dayRange(event.from, event.to, fail) }
         if (event.cursor != null && (typeof event.cursor !== 'string' || !ID.test(event.cursor))) fail('INVALID_ARGUMENT', '分页位置无效，请刷新赛事列表。')
         let before = null
         if (!publicOnly && event.cursor) {
@@ -102,7 +104,7 @@ function createCompetitionService({ store, authorize, now = Date.now, logger = c
           if (!anchor || anchor._id !== event.cursor || anchor.createdAt == null || !Number.isFinite(new Date(anchor.createdAt).getTime())) fail('CONFLICT', '分页位置已失效，请刷新赛事列表。')
           before = { id: anchor._id, createdAt: anchor.createdAt }
         }
-        const rows = await store.list({ publicOnly, cursor: event.cursor || null, before, limit: 21 })
+        const rows = await store.list({ publicOnly, cursor: event.cursor || null, before, limit: 21, filters })
         // Defense in depth: do not serialize hidden records even if the adapter returns one.
         if (publicOnly && rows.some(r => !r.displayEnabled)) throw new Error('Public query included private data')
         return { ok: true, competitions: rows.slice(0, 20).map(r => resultRecord(r, time, !publicOnly)), nextCursor: rows.length > 20 ? rows[19]._id : null }

@@ -3,7 +3,6 @@
 defineOptions({ options: { virtualHost: true, styleIsolation: 'apply-shared' } })
 import { ref,computed,onMounted,watch } from 'vue'
 import type { Tab } from '@/domain/types'
-import type {NavigationTarget} from '@/domain/platform-settings'
 import {usePlatformSettings} from '@/composables/usePlatformSettings'
 import {usePersonalAppearance} from '@/composables/usePersonalAppearance'
 import {useUserProfile} from '@/composables/useUserProfile'
@@ -14,6 +13,14 @@ const props = withDefaults(defineProps<{ active?: Tab; root?: boolean; detail?: 
 const emit = defineEmits<{ navigate: [tab: Tab] }>()
 const searchOpen = ref(false)
 const platform=usePlatformSettings(),tabs=computed(()=>platform.settings.value.form.navigation)
+type ShellTab = { id: Tab | 'search'; label: string; icon: string }
+const mobileTabs = computed<ShellTab[]>(() => {
+  const items: ShellTab[] = [...tabs.value]
+  // #ifdef MP-WEIXIN
+  items.splice(items.findIndex(tab => tab.id === 'tournament') + 1, 0, { id: 'activity', label: '活动', icon: 'users' })
+  // #endif
+  return items
+})
 // Restore an intended login on entry so account-specific appearance also applies outside “我的”.
 useUserProfile()
 const appearance=usePersonalAppearance(),identity=appearance.effective
@@ -33,7 +40,7 @@ let safeTop = 0
 // #ifdef MP-WEIXIN
 safeTop = uni.getWindowInfo().statusBarHeight ?? 20
 // #endif
-function navigate(tab: NavigationTarget) {if(tab==='search'){searchOpen.value=true;return}void platform.refresh();if (props.root) emit('navigate', tab); else uni.reLaunch({ url: `/pages/index/index?tab=${tab}` }) }
+function navigate(tab: ShellTab['id']) {if(tab==='search'){searchOpen.value=true;return}void platform.refresh();if (props.root) emit('navigate', tab); else uni.reLaunch({ url: `/pages/index/index?tab=${tab}` }) }
 function back() { uni.navigateBack({ fail: () => uni.reLaunch({ url: '/pages/index/index' }) }) }
 </script>
 <template>
@@ -47,7 +54,7 @@ function back() { uni.navigateBack({ fail: () => uni.reLaunch({ url: '/pages/ind
     <view v-if="platform.error.value" class="settings-sync-notice" role="status"><text>{{platform.error.value}} 当前显示{{platform.settings.value.version?'上次保存的设置':'默认外观'}}。</text><button role="button" tabindex="0" class="ui-button text-button" :disabled="platform.loading.value" @click="platform.refresh">重试同步</button></view>
     <RecoveryNotice /><view class="main-content"><slot /></view>
     <view class="site-footer"><view class="footer-inner"><view class="footer-brand"><image src="/static/brand.png" mode="aspectFit" /><text>邻里有球，生活有光。</text></view><text>{{identity.title}}{{identity.subtitle}}</text><text class="footer-prototype">{{ live ? '赛事信息以最新发布为准' : '开发预览 / 示例区数据为模拟' }}</text></view></view>
-    <view v-if="!detail" class="mobile-nav"><button hover-class="none" role="button" tabindex="0" v-for="tab in tabs" :key="tab.id" class="ui-button mobile-nav-item" :class="{ active: active === tab.id }" @click="navigate(tab.id)"><view class="navigation-icon" :class="{'navigation-icon-black':active===tab.id&&appearance.tokens.value['--on-accent']==='#000000'}"><AppIcon :preserve-tone="true" :name="tab.icon" :tone="active===tab.id?(appearance.tokens.value['--on-accent']==='#ffffff'?'white':'ink'):(identity.mode==='dark'?'white':'muted')" :size="22" /></view><text>{{ tab.label }}</text></button></view>
+    <view v-if="!detail" class="mobile-nav" :class="{ 'mobile-nav-extended': mobileTabs.length > tabs.length }"><button hover-class="none" role="button" tabindex="0" v-for="tab in mobileTabs" :key="tab.id" class="ui-button mobile-nav-item" :class="{ active: active === tab.id }" :aria-label="tab.label" :aria-current="active === tab.id ? 'page' : undefined" @click="navigate(tab.id)"><view class="navigation-icon" :class="{'navigation-icon-black':active===tab.id&&appearance.tokens.value['--on-accent']==='#000000'}"><AppIcon :preserve-tone="true" :name="tab.icon" :tone="active===tab.id?(appearance.tokens.value['--on-accent']==='#ffffff'?'white':'ink'):(identity.mode==='dark'?'white':'muted')" :size="22" /></view><text class="mobile-nav-label">{{ tab.label }}</text></button></view>
     <SearchPanel v-if="searchOpen" @close="searchOpen = false" />
   </view>
 </template>

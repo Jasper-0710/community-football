@@ -1,4 +1,4 @@
-export type Tab = 'home' | 'tournament' | 'news' | 'stats' | 'profile'
+export type Tab = 'home' | 'tournament' | 'activity' | 'news' | 'stats' | 'profile'
 export type MatchStatus = 'scheduled' | 'live' | 'finished' | 'postponed'
 export type Stage = 'group' | 'quarter' | 'semi' | 'final'
 export type NewsCategory = '公告' | '战报' | '故事' | '快讯'

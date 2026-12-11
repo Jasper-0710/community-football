@@ -4,6 +4,7 @@ const cloud = require('wx-server-sdk')
 const { createAdminTeamService } = require('./teams')
 const { createAdminTeamStore } = require('./team-store')
 const { createAdminRegistrationService } = require('./registrations')
+const { createOverviewQuery } = require('./registration-overview')
 const { createRegistrationCleanupService } = require('./registration-cleanup')
 const { createStorageAdapter } = require('./registration-storage')
 const { createAdminService } = require('./service')
@@ -29,6 +30,12 @@ const {createRecoveryService}=require('./recovery')
 const {createPublicCache}=require('./public-cache')
 const { createActivityService, PUBLIC_ACTIONS: ACTIVITY_PUBLIC_ACTIONS } = require('./activities')
 const { createActivityImageService } = require('./activity-images')
+const { createAdminUserService } = require('./users')
+const { createAdminActivityRegistrationService } = require('./activity-registrations')
+const { createActivityRegistrationStore } = require('./activity-registration-store')
+const { createAdminPointsService } = require('./points-admin')
+const { createPointsStore } = require('./points-store')
+const { createRewardsService, READ_ACTIONS: REWARD_READ } = require('./rewards')
 const tcb = require('@cloudbase/node-sdk')
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 const database = cloud.database({ throwOnNotFound: false })
@@ -115,6 +122,7 @@ const teams = createAdminTeamService({
 })
 const registrationStorage = createStorageAdapter(cloud, process.env.TCB_ENV || cloud.getWXContext().ENV || process.env.SCF_NAMESPACE)
 const registrationStore = {
+  listOverview: createOverviewQuery(database),
   async listBoundFiles({registrationId,cursor,limit}) { return (await database.collection('registrationFiles').where({registrationId,...(cursor?{_id:database.command.gt(cursor)}:{})}).field({_id:true,registrationId:true,ownerUserId:true,competitionId:true,status:true,name:true,size:true,extension:true,fileID:true,removedFileIDs:true,createdAt:true,firstSubmittedAt:true}).orderBy('_id','asc').limit(limit).get()).data },
 
   async listFiles({cursor,limit}) { return (await database.collection('registrationFiles').where(cursor?{_id:database.command.gt(cursor)}:{}).orderBy('_id','asc').limit(limit).get()).data },
@@ -129,6 +137,8 @@ const registrationStore = {
 const registrations = createAdminRegistrationService({store:registrationStore,storage:registrationStorage,authorize:token=>service({action:'session',token}),uploadsEnabled:process.env.REGISTRATION_UPLOADS_ENABLED==='true'})
 const cleanup = createRegistrationCleanupService({store:registrationStore,storage:registrationStorage,authorize:token=>service({action:'session',token})})
 const contentStore = createContentStore(database)
+const users = createAdminUserService({store:{...contentStore,transaction:contentStore.atomic},authorize:token=>service({action:'session',token}),expectedAppId:process.env.WECHAT_APP_ID||'wx3230f06c755cef3a'})
+const activityRegistrations = createAdminActivityRegistrationService({store:createActivityRegistrationStore(database),authorize:token=>service({action:'session',token})})
 const activities = createActivityService({store:contentStore,storage:imageStorage,authorize:token=>service({action:'session',token})})
 const activityImages = createActivityImageService({store:contentStore,storage:imageStorage,authorize:token=>service({action:'session',token}),enabled:process.env.ACTIVITY_IMAGE_UPLOADS_ENABLED==='true'})
 const settings = createSettingsService({store:contentStore,storage:imageStorage,authorize:token=>service({action:'session',token})})
@@ -140,8 +150,12 @@ const liveImages = createLiveImageService({store:contentStore,storage:imageStora
 const newsImages = createNewsImageService({store:contentStore,storage:imageStorage,authorize:token=>service({action:'session',token}),enabled:process.env.NEWS_IMAGE_UPLOADS_ENABLED==='true'})
 const badgeCleanup=createTeamBadgeCleanup({store:{...contentStore,async listBadges(cursor,limit){return (await database.collection('teamBadges').where(cursor?{_id:database.command.gt(cursor)}:{}).orderBy('_id','asc').limit(limit).get()).data}},storage:imageStorage,authorize:token=>service({action:'session',token})})
 const content = createContentService({ store: contentStore, storage:imageStorage, authorize: token => service({ action: 'session', token }) })
-const businessRouter = event => event?.action?.startsWith('activities.images.') ? activityImages(event) : event?.action?.startsWith('activities.') ? activities(event) : typeof event?.action==='string' && event.action.startsWith('settings.images.') ? platformImages(event) : typeof event?.action==='string' && event.action.startsWith('live.images.') ? liveImages(event) : typeof event?.action==='string' && event.action.startsWith('live.') ? live(event) : typeof event?.action==='string' && event.action.startsWith('settings.') ? settings(event) : typeof event?.action==='string' && event.action.startsWith('evaluation.') ? evaluations(event) : event?.action==='teams.badges.cleanup' ? badgeCleanup(event) : typeof event?.action === 'string' && event.action.startsWith('news.images.') ? newsImages(event) : typeof event?.action === 'string' && /^(news|search|directory|content)\./.test(event.action) ? content(event) : event?.action === 'registrations.cleanup' ? cleanup(event) : typeof event?.action === 'string' && event.action.startsWith('registrations.') ? registrations(event) : typeof event?.action === 'string' && event.action.startsWith('teams.') ? teams(event) : typeof event?.action === 'string' && event.action.startsWith('matches.') ? matches(event) : typeof event?.action === 'string' && event.action.startsWith('standings.') ? standings(event) : baseRouter(event)
+const businessRouter = event => event?.action?.startsWith('activities.images.') ? activityImages(event) : event?.action?.startsWith('activities.') ? activities(event) : event?.action?.startsWith('users.') ? users(event) : typeof event?.action==='string' && event.action.startsWith('settings.images.') ? platformImages(event) : typeof event?.action==='string' && event.action.startsWith('live.images.') ? liveImages(event) : typeof event?.action==='string' && event.action.startsWith('live.') ? live(event) : typeof event?.action==='string' && event.action.startsWith('settings.') ? settings(event) : typeof event?.action==='string' && event.action.startsWith('evaluation.') ? evaluations(event) : event?.action==='teams.badges.cleanup' ? badgeCleanup(event) : typeof event?.action === 'string' && event.action.startsWith('news.images.') ? newsImages(event) : typeof event?.action === 'string' && /^(news|search|directory|content)\./.test(event.action) ? content(event) : event?.action === 'registrations.cleanup' ? cleanup(event) : typeof event?.action === 'string' && event.action.startsWith('registrations.') ? registrations(event) : typeof event?.action === 'string' && event.action.startsWith('teams.') ? teams(event) : typeof event?.action === 'string' && event.action.startsWith('matches.') ? matches(event) : typeof event?.action === 'string' && event.action.startsWith('standings.') ? standings(event) : baseRouter(event)
 const recoveryControl = createRecoveryControl(database)
+const points = createAdminPointsService({ store: createPointsStore(database), readControl: recoveryControl.read,
+  authorize: token => service({ action: 'session', token }), expectedAppId: process.env.WECHAT_APP_ID || 'wx3230f06c755cef3a' })
+const rewards = createRewardsService({ store: createPointsStore(database), readControl: recoveryControl.read,
+  authorize: token => service({ action: 'session', token }) })
 const recoveryGuard = createRecoveryGuard({control:recoveryControl})
 const recovery = createRecoveryService({store:createRecoveryStore(database),control:recoveryControl,storage:{...imageStorage,isMissing:error=>error?.errCode===-503003||error?.code==='STORAGE_FILE_NONEXIST'||error?.statusCode===404},authorize:token=>service({action:'session',token}),environment:process.env.TCB_ENV||cloud.getWXContext().ENV||process.env.SCF_NAMESPACE,enabled:process.env.BACKUP_RECOVERY_ENABLED==='true',probe:async()=>{
   const results=await Promise.all(['teamManagement','userProfile'].map(name=>cloud.callFunction({name,data:{action:'recovery.guardStatus'}})))
@@ -151,10 +165,18 @@ const readActions = new Set([...PUBLIC_ACTIONS,...MATCH_PUBLIC_ACTIONS,...STANDI
 for (const action of [...ACTIVITY_PUBLIC_ACTIONS,'activities.listAdmin','activities.getAdmin','activities.images.config','activities.images.get']) readActions.add(action)
 readActions.add('settings.images.config')
 readActions.add('registrations.historyFiles')
+readActions.add('registrations.overviewAdmin')
 readActions.add('settings.images.get')
+readActions.add('users.listAdmin')
+readActions.add('activityRegistrations.listAdmin')
+readActions.add('points.listAdmin')
+for (const action of REWARD_READ) readActions.add(action)
 readActions.add('teams.leadersAdmin')
 readActions.add('teams.checkDissolutionAdmin')
-const guardedRouter = event => event?.action?.startsWith('backup.') ? recovery(event) : ['login','session','overview','logout'].includes(event?.action) ? businessRouter(event) : recoveryGuard(event,businessRouter,readActions.has(event?.action))
+const guardedRouter = event => event?.action?.startsWith('backup.') ? recovery(event) : ['login','session','overview','logout'].includes(event?.action) ? businessRouter(event)
+  : recoveryGuard(event,event?.action==='activityRegistrations.listAdmin'?activityRegistrations
+    : typeof event?.action==='string'&&event.action.startsWith('rewards.')?rewards
+    : typeof event?.action==='string'&&event.action.startsWith('points.')?points:businessRouter,readActions.has(event?.action))
 const publicCache=createPublicCache({storage:imageStorage,environment:process.env.TCB_ENV||cloud.getWXContext().ENV||process.env.SCF_NAMESPACE,enabled:process.env.PUBLIC_READ_CACHE_ENABLED==='true'})
 const router=event=>publicCache(event,guardedRouter)
 const origins = ['http://127.0.0.1:5174', 'http://localhost:5174', 'http://127.0.0.1:5173', 'http://localhost:5173', ...(process.env.ADMIN_ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean)]

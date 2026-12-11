@@ -1,13 +1,19 @@
 'use strict'
+const { literalPattern } = require('./admin-list-filters')
 
 function createCompetitionStore(database) {
   return {
-    async list({ publicOnly, cursor, before, limit }) {
+    async list({ publicOnly, cursor, before, limit, filters }) {
       const collection = database.collection('competitions'), command = database.command
       if (publicOnly) {
         return (await collection.where({ displayEnabled: true, ...(cursor ? { _id: command.gt(cursor) } : {}) }).orderBy('_id', 'asc').limit(limit).get()).data
       }
-      const newest = async (where, count) => (await collection.where(where).orderBy('createdAt', 'desc').orderBy('_id', 'desc').limit(count).get()).data
+      const filter = {
+        ...(filters?.keyword ? { name: literalPattern(database, filters.keyword) } : {}),
+        ...(filters?.from ? { endDate: command.gte(filters.from) } : {}),
+        ...(filters?.to ? { startDate: command.lte(filters.to) } : {}),
+      }
+      const newest = async (where, count) => (await collection.where({ ...filter, ...where }).orderBy('createdAt', 'desc').orderBy('_id', 'desc').limit(count).get()).data
       if (!before) return newest({}, limit)
       // Two bounded ranges avoid offset pagination and keep equal timestamps
       // stable without combining a logical OR with ordinary CloudBase filters.

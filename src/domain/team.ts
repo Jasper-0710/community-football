@@ -12,6 +12,8 @@ export interface TeamSummary extends TeamForm {
   id:string; version:number; playerCount:number; badgeId:string; hasBadge:boolean; badgeUploadEnabled:boolean; badgeUrl:string; createdAt:string; updatedAt:string
 }
 export interface ManagedTeam extends TeamSummary { leaderNickname:string; players:TeamPlayer[] }
+export interface TeamOwnerForm extends TeamForm { leaderName:string }
+export interface OwnedTeam extends ManagedTeam { leaderName:string }
 export class TeamClientError extends Error { constructor(public readonly code:string,message:string) { super(message);this.name='TeamClientError' } }
 const object=(v:any):v is Record<string,any>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 export function safeBadgeUrl(url:unknown):url is string {
@@ -47,6 +49,11 @@ export function parseManagedTeam(v:unknown):ManagedTeam {
     ids.add(p.id);numbers.add(p.number);return {id:p.id,name:p.name,number:p.number,position:p.position}
   })
   return {...summary,leaderNickname:v.leaderNickname,players}
+}
+export function parseOwnedTeam(v:unknown):OwnedTeam {
+  const team=parseManagedTeam(v)
+  if(!object(v)||v.leaderName!==undefined&&typeof v.leaderName!=='string')return invalid()
+  return {...team,leaderName:v.leaderName??''}
 }
 export function parseTeamPage(v:unknown):{teams:TeamSummary[];nextCursor:string|null}{
  if(!object(v)||v.ok!==true||!Array.isArray(v.teams)||v.teams.length>20||v.nextCursor!==null&&(typeof v.nextCursor!=='string'||!/^t_[a-f0-9]{64}$/.test(v.nextCursor)))return invalid()

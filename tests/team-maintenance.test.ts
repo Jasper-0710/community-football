@@ -80,12 +80,15 @@ test('E field limits match leader rules and invalid forms leave every business r
 })
 test('E admin edits synchronize leader phone/public profiles/search, preserve registration facts, and reject concurrent stale writes',async()=>{
  const f=await createMaintenanceFixture(),registrations=await f.contentStore.scan('registrations'),before=f.read('teams',f.id),request={id:f.id,expectedVersion:before.version,requestId:f.request(),form}
+ f.seed('teams',f.id,{...before,leaderName:'不公开的领队姓名'})
  const results=await Promise.all([f.call('teams.updateAdmin',request),f.owner()({action:'update',expectedVersion:before.version,form:{...form,name:'领队同时修改'}})])
  assert.equal(results.filter(r=>r.ok).length,1);assert.equal(results.filter(r=>r.error?.code==='CONFLICT').length,1)
  request.expectedVersion=f.read('teams',f.id).version;request.requestId=f.request();assert.equal((await f.call('teams.updateAdmin',request)).ok,true)
  assert.equal(f.read('users',f.users[0]._id).phone,form.contactPhone)
  const publicTeam=await f.content({action:'directory.teamProfilePublic',id:f.id});assert.equal(publicTeam.team.name,form.name);assert.equal('contactPhone' in publicTeam.team,false)
- assert.equal((await f.owner()({action:'mine'})).team.name,form.name)
+ assert.equal(JSON.stringify(publicTeam).includes('不公开的领队姓名'),false)
+ assert.equal(JSON.stringify(await f.call('teams.getAdmin',{id:f.id})).includes('不公开的领队姓名'),false)
+ assert.equal((await f.owner()({action:'mine'})).team.leaderName,'不公开的领队姓名')
  assert.ok((await f.content({action:'search.public',query:'后台代建',kind:'team'})).results.some((r:any)=>r.id===f.id))
  const version=f.read('teams',f.id).version
  assert.equal((await f.call('teams.updateAdmin',request)).team.version,version)
@@ -133,13 +136,14 @@ test('E all reference fields block leader transfer and archival, fail closed on 
 })
 test('E leader transfer changes both bindings/roles atomically, preserves admin role and raises versions above both owners previous pages',async()=>{
  const f=await createMaintenanceFixture(),created=await f.call('teams.createAdmin',{requestId:f.request(),leaderId:f.users[1]._id,form}),team=created.team
+ f.seed('teams',team.id,{...f.read('teams',team.id),leaderName:'前任领队姓名'})
  f.seed('leaderTeamBindings',f.users[2]._id,{teamId:null,lastTeamVersion:50});f.seed('users',f.users[1]._id,{...f.users[1],role:'admin'})
  const event={id:team.id,expectedVersion:team.version,requestId:f.request(),leaderId:f.users[2]._id,confirmName:team.name}
  assert.equal((await f.call('teams.assignLeaderAdmin',{...event,confirmName:'wrong'})).error.code,'CONFIRMATION_REQUIRED')
  const transferred=await f.call('teams.assignLeaderAdmin',event);assert.equal(transferred.team.version,51);assert.equal(transferred.team.leaderNickname,f.users[2].nickname)
  assert.equal((await f.call('teams.assignLeaderAdmin',event)).team.version,51)
  assert.equal(f.read('users',f.users[1]._id).role,'admin');assert.equal(f.read('users',f.users[2]._id).role,'leader')
- assert.equal((await f.owner(1)({action:'mine'})).team,null);assert.equal((await f.owner(2)({action:'mine'})).team.id,team.id)
+ assert.equal((await f.owner(1)({action:'mine'})).team,null);const newTeam=(await f.owner(2)({action:'mine'})).team;assert.equal(newTeam.id,team.id);assert.equal(newTeam.leaderName,'')
  assert.equal((await f.owner(2)({action:'update',expectedVersion:50,form})).error.code,'CONFLICT')
  const recreated=await f.owner(1)({action:'create',requestId:f.request(),form});assert.equal(recreated.team.version,52)
 })

@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import {computed,nextTick,onMounted,ref,watch} from 'vue'
+import {computed,nextTick,onMounted,reactive,ref,watch} from 'vue'
 import RegistrationMaintenance from './RegistrationMaintenance.vue'
 import {useRegistrationFileHistory} from '../../src/composables/useRegistrationFileHistory'
 import type {createAdminAuth} from './auth'
 import {competitionTime,type AdminCompetition,type RegistrationStats} from '../../src/domain/competition'
-import {registrationStates,fileSize,type RegistrationSummary,type RegistrationDetail,type RegistrationFile} from '../../src/domain/registration'
+import {registrationStates,fileSize,type RegistrationSummary,type RegistrationDetail,type RegistrationFile,type RegistrationState} from '../../src/domain/registration'
+import type {RegistrationOverviewFilters} from './registration-overview'
 const props=defineProps<{auth:ReturnType<typeof createAdminAuth>}>()
-const competitions=ref<AdminCompetition[]>([]),competitionId=ref(''),filter=ref(''),records=ref<RegistrationSummary[]>([]),cursor=ref<string|null>(null),stats=ref<RegistrationStats>({pending:0,approved:0,occupied:0})
+const emptyFilters=()=>({competitionId:'',status:'' as RegistrationState|'',teamKeyword:'',from:'',to:''})
+const filters=reactive(emptyFilters()),applied=ref<RegistrationOverviewFilters>({})
+const competitions=ref<AdminCompetition[]>([]),records=ref<RegistrationSummary[]>([]),cursor=ref<string|null>(null),stats=ref<RegistrationStats|null>(null)
 const detail=ref<RegistrationDetail|null>(null),busy=ref(false),error=ref(''),notice=ref(''),uncertain=ref(false),reason=ref(''),playerCount=ref(''),checkedMaterials=ref(false)
 const {expanded:historyExpanded,loaded:historyLoaded,loading:historyLoading,error:historyError,stale:historyStale,files:historyFiles,cursor:historyCursor,load:loadHistory,toggle:toggleHistory}=useRegistrationFileHistory(detail,(id,version,cursor)=>props.auth.authorized((api,token)=>api.registrationFileHistory(token,id,version,cursor)))
 const approvalRules=computed(()=>detail.value?.reviewRules||null)
@@ -27,15 +30,27 @@ const explain=(e:unknown)=>e instanceof Error?e.message:'操作失败，请重�
 function requestId(){return Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')}
 async function loadCompetitions(){
  busy.value=true;error.value=''
- try{const all:AdminCompetition[]=[];let next:string|undefined;do{const p=await props.auth.authorized((api,token)=>api.competitions(token,next));all.push(...p.competitions);next=p.nextCursor||undefined}while(next);competitions.value=all;competitionId.value=all[0]?.id||'';busy.value=false;if(competitionId.value)await load()}
+ try{const all:AdminCompetition[]=[];let next:string|undefined;do{const p=await props.auth.authorized((api,token)=>api.competitions(token,next));all.push(...p.competitions);next=p.nextCursor||undefined}while(next);competitions.value=all;busy.value=false;if(all.length)await load()}
  catch(e){error.value=explain(e)}finally{busy.value=false}
 }
 async function load(more=false){
- if(busy.value||!competitionId.value)return
- busy.value=true;error.value='';if(!more){reviewError.value=null;records.value=[];cursor.value=null;detail.value=null;uncertain.value=false;stats.value={pending:0,approved:0,occupied:0}}
- try{const p=await props.auth.authorized((api,token)=>api.registrations(token,competitionId.value,filter.value||undefined,more?cursor.value||undefined:undefined));records.value=more?[...records.value,...p.registrations]:p.registrations;cursor.value=p.nextCursor;stats.value=p.stats}
+ if(busy.value||more&&!cursor.value)return
+ busy.value=true;error.value='';if(!more){notice.value='';reviewError.value=null;records.value=[];cursor.value=null;detail.value=null;uncertain.value=false;stats.value=null}
+ try{
+  const p=await props.auth.authorized((api,token)=>api.registrationOverview(token,applied.value,more?cursor.value||undefined:undefined))
+  records.value=more?[...records.value,...p.registrations.filter(row=>!records.value.some(old=>old.id===row.id))]:p.registrations
+  cursor.value=p.nextCursor;stats.value=p.stats
+ }
  catch(e){error.value=explain(e)}finally{busy.value=false}
 }
+function applyFilters(){
+ if(busy.value)return
+ const {competitionId,status,teamKeyword,from,to}=filters
+ applied.value={competitionId:competitionId||undefined,status:status||undefined,teamKeyword:teamKeyword.trim()||undefined,from:from||undefined,to:to||undefined}
+ void load()
+}
+function clearFilters(){Object.assign(filters,emptyFilters());applyFilters()}
+function pendingOnly(){filters.status='pending';applyFilters()}
 async function open(id:string){
  if(busy.value)return;busy.value=true;error.value='';notice.value='';reviewError.value=null;detail.value=null;checkedMaterials.value=false;reason.value='';playerCount.value=''
  try{detail.value=await props.auth.authorized((api,token)=>api.registration(token,id));uncertain.value=false;playerCount.value=detail.value.review?.playerCount?.toString()||''}
@@ -92,16 +107,25 @@ async function review(decision:ReviewDecision){
 onMounted(()=>void loadCompetitions())
 </script>
 <template><section class="registrations-admin">
- <div class="workspace-heading"><div><span class="eyebrow">参赛资格</span><h1>球队报名审核</h1><p class="muted">核对报名资料与附件，确认本赛事的参赛球队。</p></div><button class="secondary-button" :disabled="busy" @click="competitions.length?load():loadCompetitions()">刷新报名</button></div>
+ <div class="workspace-heading"><div><span class="eyebrow">参赛资格</span><h1>球队报名审核</h1><p class="muted">查看各赛事报名，核对报名资料与附件。</p></div><button class="secondary-button" :disabled="busy" @click="competitions.length?load():loadCompetitions()">刷新报名</button></div>
  <div class="section-guide"><strong>审核流程</strong><p>查看资料与材料 → 核对参赛人数 → 审核通过或填写原因驳回。领队修改后会重新进入待审核。</p></div>
  <p v-if="error" class="notice" role="alert">{{ error }}</p><p v-if="notice" class="notice success" role="status">{{ notice }}</p>
  <div v-if="!competitions.length&&!busy&&!error" class="account-card competition-empty"><h2>请先创建赛事</h2><p class="muted">在赛事管理中设置报名项目、人数与名额后，接收球队报名。</p></div>
  <template v-if="competitions.length">
- <div class="account-card registration-filters"><div><label for="review-competition">选择赛事</label><select id="review-competition" v-model="competitionId" :disabled="busy" @change="load()"><option v-for="c in competitions" :key="c.id" :value="c.id">{{ c.name }}</option></select></div><div><label for="review-status">报名状态</label><select id="review-status" v-model="filter" :disabled="busy" @change="load()"><option value="">全部报名</option><option value="pending">待审核</option><option value="approved">已通过（参赛名单）</option><option value="rejected">已驳回</option><option value="cancelled">已撤销</option></select></div></div>
- <div class="registration-stat-cards"><div><span>待审核</span><strong>{{ stats.pending }}</strong><small>等待核对报名资料</small></div><div><span>已通过</span><strong>{{ stats.approved }}</strong><small>已确认参赛资格</small></div><div><span>已占用名额</span><strong>{{ stats.occupied }}</strong><small>待审核与已通过合计</small></div></div>
+ <form class="account-card admin-list-filters" @submit.prevent="applyFilters">
+  <fieldset :disabled="busy">
+   <div><label for="review-competition">选择赛事</label><select id="review-competition" v-model="filters.competitionId" @change="applyFilters"><option value="">全部赛事</option><option v-for="c in competitions" :key="c.id" :value="c.id">{{ c.name }}</option></select></div>
+   <div><label for="review-status">报名状态</label><select id="review-status" v-model="filters.status" @change="applyFilters"><option value="">全部状态</option><option v-for="(label,status) in registrationStates" :key="status" :value="status">{{ label }}</option></select></div>
+   <div><label for="review-team">球队名称</label><input id="review-team" v-model="filters.teamKeyword" type="search" maxlength="40" placeholder="输入球队名称关键词" /></div>
+   <div><label for="review-from">提交起始日期</label><input id="review-from" v-model="filters.from" type="date" min="2020-01-01" max="2100-12-31" /></div>
+   <div><label for="review-to">提交结束日期</label><input id="review-to" v-model="filters.to" type="date" min="2020-01-01" max="2100-12-31" /></div>
+   <div class="admin-filter-actions"><button class="primary-button" type="submit">筛选</button><button type="button" class="secondary-button" @click="clearFilters">清除</button><button type="button" class="secondary-button" :aria-pressed="applied.status==='pending'" @click="pendingOnly">只看待审核</button></div>
+  </fieldset>
+ </form>
+ <div v-if="stats" class="registration-stat-cards"><div><span>本赛事待审核</span><strong>{{ stats.pending }}</strong><small>等待核对报名资料</small></div><div><span>本赛事已通过</span><strong>{{ stats.approved }}</strong><small>已确认参赛资格</small></div><div><span>本赛事已占用名额</span><strong>{{ stats.occupied }}</strong><small>待审核与已通过合计</small></div></div>
  <div class="registration-workspace">
-  <section class="registration-inbox"><div class="card-heading"><h2>{{ filter==='approved'?'参赛球队名单':'报名记录' }}</h2><span class="muted">当前已加载 {{ records.length }} 条</span></div><p v-if="busy&&!records.length" class="muted">正在读取报名…</p><div v-else-if="!records.length&&!error" class="account-card competition-empty"><h3>当前没有符合条件的报名</h3><p class="muted">可以切换赛事或报名状态查看。</p></div><button v-for="r in records" :key="r.id" class="registration-inbox-item" :class="{selected:detail?.id===r.id}" :disabled="busy" @click="open(r.id)"><span class="registration-item-top"><strong>{{ r.teamName }}</strong><span class="application-status" :class="r.status">{{ registrationStates[r.status] }}</span></span><span>{{ r.district }} · {{ r.project }}</span><span class="muted">{{ r.attachmentCount }}份材料 · {{ competitionTime(r.updatedAt) }}</span></button><button v-if="cursor" class="secondary-button" :disabled="busy" @click="load(true)">加载更多报名</button></section>
-  <article v-if="detail" class="account-card registration-review-detail"><div class="card-heading"><div><span class="eyebrow">报名详情</span><h2>{{ detail.teamName }}</h2></div><span class="application-status" :class="detail.status">{{ registrationStates[detail.status] }}</span></div><dl class="registration-details"><div><dt>所属地区</dt><dd>{{ detail.form.district }}</dd></div><div><dt>报名项目</dt><dd>{{ detail.form.project }}</dd></div><div><dt>领队姓名</dt><dd>{{ detail.form.leaderName }}</dd></div><div><dt>联系方式</dt><dd>{{ detail.form.contactPhone }}</dd></div><div><dt>提交时间</dt><dd>{{ competitionTime(detail.submittedAt) }}</dd></div><div><dt>{{ detail.status==='pending'?'当前人数要求':detail.review?.rules?'审核时人数要求':'提交时人数要求' }}</dt><dd v-if="displayedRules">{{ displayedRules.minPlayers }}–{{ displayedRules.maxPlayers }}人</dd><dd v-else>尚未配置</dd></div></dl><div class="review-requirements"><h3>提交时的参赛说明</h3><p>{{ detail.requirements }}</p><p class="muted">提交时人数要求：{{ detail.minPlayers }}–{{ detail.maxPlayers }}人。审核通过时按赛事最新人数要求核对，历史记录保留。</p></div>
+  <section class="registration-inbox"><div class="card-heading"><h2>{{ applied.competitionId&&applied.status==='approved'?'参赛球队名单':'报名总览' }}</h2><span class="muted">当前已加载 {{ records.length }} 条</span></div><p v-if="busy&&!records.length" class="muted">正在读取报名…</p><div v-else-if="!records.length&&!error" class="account-card competition-empty"><h3>当前没有符合条件的报名</h3></div><button v-for="r in records" :key="r.id" class="registration-inbox-item" :class="{selected:detail?.id===r.id}" :disabled="busy" @click="open(r.id)"><span class="registration-item-top"><strong>{{ r.teamName }}</strong><span class="application-status" :class="r.status">{{ registrationStates[r.status] }}</span></span><span>{{ r.competitionName }}</span><span class="muted">{{ r.district }} · {{ r.project }} · {{ r.attachmentCount }} 份材料</span><span class="muted">提交于 {{ competitionTime(r.submittedAt) }}</span></button><button v-if="cursor" class="secondary-button" :disabled="busy" @click="load(true)">加载更多报名</button></section>
+  <article v-if="detail" class="account-card registration-review-detail"><div class="card-heading"><div><span class="eyebrow">报名详情</span><h2>{{ detail.teamName }}</h2></div><span class="application-status" :class="detail.status">{{ registrationStates[detail.status] }}</span></div><dl class="registration-details"><div><dt>报名赛事</dt><dd>{{ detail.competitionName }}</dd></div><div><dt>所属地区</dt><dd>{{ detail.form.district }}</dd></div><div><dt>报名项目</dt><dd>{{ detail.form.project }}</dd></div><div><dt>领队姓名</dt><dd>{{ detail.form.leaderName }}</dd></div><div><dt>联系方式</dt><dd>{{ detail.form.contactPhone }}</dd></div><div><dt>提交时间</dt><dd>{{ competitionTime(detail.submittedAt) }}</dd></div><div><dt>{{ detail.status==='pending'?'当前人数要求':detail.review?.rules?'审核时人数要求':'提交时人数要求' }}</dt><dd v-if="displayedRules">{{ displayedRules.minPlayers }}–{{ displayedRules.maxPlayers }}人</dd><dd v-else>尚未配置</dd></div></dl><div class="review-requirements"><h3>提交时的参赛说明</h3><p>{{ detail.requirements }}</p><p class="muted">提交时人数要求：{{ detail.minPlayers }}–{{ detail.maxPlayers }}人。审核通过时按赛事最新人数要求核对，历史记录保留。</p></div>
    <section class="review-files"><h3>报名材料 · {{ detail.attachments.length }}份</h3><div v-for="f in detail.attachments" :key="f.id"><span class="review-file-type">{{ f.extension.toUpperCase() }}</span><div><strong>{{ f.name }}</strong><span class="muted">{{ fileSize(f.size) }}</span></div><button class="secondary-button" :disabled="busy" @click="file(f)">下载</button></div></section>
    <section class="review-files registration-file-history">
     <h3>历史报名材料</h3><p class="muted">仅本人和管理员可查看已替换的附件。历史材料仅供查阅，不作为本次审核材料，也不代表完整的历次提交批次。</p>

@@ -6,6 +6,7 @@ import { activityDate, activityDetailUrl, activityPhaseLabels, type Activity, ty
 import { useRecoveryRefresh } from '@/services/public-data'
 import AppIcon from './AppIcon.vue'
 const props=defineProps<{compact?:boolean}>()
+const emit=defineEmits<{showAll:[]}>()
 const rows=ref<Activity[]>([]),busy=ref(false),error=ref(''),cursor=ref<string|null>(null),total=ref(0),failed=ref<string[]>([])
 const filters=reactive({query:'',dateFrom:'',dateTo:''}),applied=ref<ActivityFilters>({})
 const displayed=computed(()=>props.compact?rows.value.slice(0,3):rows.value)
@@ -21,14 +22,13 @@ async function load(more=false) {
 function search(){if(busy.value)return;if(filters.dateFrom&&filters.dateTo&&filters.dateFrom>filters.dateTo){error.value='开始日期不能晚于结束日期。';return}applied.value={...(filters.query.trim()?{query:filters.query.trim()}:{}),...(filters.dateFrom?{dateFrom:filters.dateFrom}:{}),...(filters.dateTo?{dateTo:filters.dateTo}:{})};void load()}
 function clear(){if(busy.value)return;Object.assign(filters,{query:'',dateFrom:'',dateTo:''});search()}
 function open(id:string){uni.navigateTo({url:activityDetailUrl(id)})}
-function all(){uni.navigateTo({url:'/pages/activity/index'})}
 function chooseDate(field:'dateFrom'|'dateTo',event:{detail:{value:string}}){filters[field]=event.detail.value}
 onMounted(()=>{void load()});onUnmounted(()=>{generation++});useRecoveryRefresh(()=>load())
 defineExpose({load})
 </script>
 <template>
   <view class="activity-list" :class="{'activity-list-compact':compact}">
-    <view class="section-heading section-heading-box"><view><text class="section-title">社区活动</text><text class="section-subtitle">球场之外，也有值得相聚的时刻</text></view><button v-if="compact" role="button" tabindex="0" hover-class="none" class="ui-button text-button" @click="all">全部活动<AppIcon name="arrow" :size="17"/></button><button v-else role="button" tabindex="0" hover-class="none" class="ui-button text-button" :disabled="busy" @click="load()">刷新活动</button></view>
+    <view class="section-heading section-heading-box"><view><text class="section-title">社区活动</text><text class="section-subtitle">球场之外，也有值得相聚的时刻</text></view><button v-if="compact" role="button" tabindex="0" hover-class="none" class="ui-button text-button" @click="emit('showAll')">全部活动<AppIcon name="arrow" :size="17"/></button><button v-else role="button" tabindex="0" hover-class="none" class="ui-button text-button" :disabled="busy" @click="load()">刷新活动</button></view>
     <view v-if="!compact" class="panel activity-search">
       <view class="activity-search-name"><text class="activity-filter-label">活动名称</text><input v-model="filters.query" class="activity-search-input" aria-label="活动名称" maxlength="80" placeholder="搜索你感兴趣的活动" confirm-type="search" :disabled="busy" @confirm="search" /></view>
       <view class="activity-date-filters">

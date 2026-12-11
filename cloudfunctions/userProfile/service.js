@@ -34,6 +34,13 @@ function userId(appId, openId) {
   return createHash('sha256').update(`${appId}:${openId}`).digest('hex')
 }
 
+function storedPhone(value) {
+  if (typeof value !== 'string' || !value.trim()) return ''
+  const normalized = value.trim().replace(/[\s()-]/g, '')
+  const digits = normalized.startsWith('+') ? normalized.slice(1) : normalized
+  return /^\+?\d+$/.test(normalized) && digits.length >= 7 && digits.length <= 15 ? normalized : ''
+}
+
 function checkImageDimensions(width, height) {
   if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0
     || width > MAX_AVATAR_EDGE || height > MAX_AVATAR_EDGE || width * height > MAX_AVATAR_PIXELS) {
@@ -129,8 +136,9 @@ function parseEvent(event) {
     return { action: event.action }
   }
   if (event.action !== 'update') reject('INVALID_ARGUMENT', '不支持的用户操作')
-  if (!onlyKeys(event.profile, ['nickname']) || typeof event.profile.nickname !== 'string') {
-    reject('INVALID_ARGUMENT', '只允许修改昵称及头像')
+  if (!onlyKeys(event.profile, ['nickname', 'phone']) || typeof event.profile.nickname !== 'string'
+    || Object.hasOwn(event.profile, 'phone') && typeof event.profile.phone !== 'string') {
+    reject('INVALID_ARGUMENT', '只允许修改昵称、手机号及头像')
   }
   // Check before trimming so a hidden control character cannot be silently removed.
   if (/[\p{Cc}\p{Cf}\p{Cs}]/u.test(event.profile.nickname)) {
@@ -139,6 +147,15 @@ function parseEvent(event) {
   const nickname = event.profile.nickname.trim()
   if (Array.from(nickname).length < 1 || Array.from(nickname).length > 30) {
     reject('INVALID_NICKNAME', '昵称需为1至30个字符')
+  }
+  let phone
+  if (Object.hasOwn(event.profile, 'phone')) {
+    const trimmed = event.profile.phone.trim()
+    phone = trimmed ? trimmed.replace(/[\s()-]/g, '') : ''
+    const digits = phone.startsWith('+') ? phone.slice(1) : phone
+    if (phone && (!/^\+?\d+$/.test(phone) || digits.length < 7 || digits.length > 15)) {
+      reject('INVALID_PHONE', '联系电话需为7至15位数字，可带国际区号')
+    }
   }
   let avatar
   if (Object.prototype.hasOwnProperty.call(event, 'avatar')) {
@@ -161,7 +178,7 @@ function parseEvent(event) {
     validateAvatarImage(bytes, input.format)
     avatar = { bytes, format: input.format }
   }
-  return { action: event.action, nickname, avatar }
+  return { action: event.action, nickname, ...(phone === undefined ? {} : { phone }), avatar }
 }
 
 function assertStoredProfile(profile, appId, openId) {
@@ -227,6 +244,7 @@ function createUserProfileHandler({ cloud, expectedAppId = DEFAULT_APP_ID, avata
           assertStoredProfile(existing, context.APPID, context.OPENID)
           if (input.action === 'getOrCreate') return existing
           const changes = { nickname: input.nickname, updatedAt: now().toISOString() }
+          if (input.phone !== undefined) changes.personalPhone = input.phone
           if (uploadedFileId) changes.avatarFileId = uploadedFileId
           await document.update({ data: changes })
           return { ...existing, ...changes }
@@ -238,6 +256,8 @@ function createUserProfileHandler({ cloud, expectedAppId = DEFAULT_APP_ID, avata
           nickname: input.action === 'update' ? input.nickname : '',
           avatarFileId: uploadedFileId,
           role: 'user',
+          personalPhone: input.action === 'update' ? input.phone || '' : '',
+          activityVerifier: false,
           createdAt: timestamp,
           updatedAt: timestamp,
         }
@@ -264,6 +284,8 @@ function createUserProfileHandler({ cloud, expectedAppId = DEFAULT_APP_ID, avata
           avatarUrl: signedAvatarUrl,
           avatarUploadEnabled: canUploadAvatar,
           role: saved.role,
+          phone: storedPhone(saved.personalPhone),
+          activityVerifier: saved.activityVerifier === true,
           createdAt: saved.createdAt,
           updatedAt: saved.updatedAt,
         },

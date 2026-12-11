@@ -320,6 +320,9 @@ input { font: inherit; min-width: 0; }
 .detail-score .detail-vs { color: #b1c89b; font-size: 44px; letter-spacing: 4px; }
 .detail-match-bottom { display: flex; align-items: center; justify-content: center; gap: 30px; border-top: 1px solid #3b6145; padding: 16px 0; color: #b6caa2; font-size: 14px; }
 .detail-match-bottom > view { display: flex; align-items: center; gap: 7px; }
+.detail-match-address { display: flex; justify-content: center; align-items: baseline; gap: 8px; padding: 0 12px 16px; color: #d4e0c7; font-size: 14px; line-height: 1.6; }
+.detail-match-address-label { flex-shrink: 0; color: #b6caa2; }
+.detail-match-address-value { min-width: 0; overflow-wrap: anywhere; word-break: break-word; text-align: left; }
 .match-detail-page .page-tabs { margin-top: 18px; }
 .match-detail-grid { display: flex; gap: 23px; }
 .match-detail-grid > .panel { flex: 1; min-width: 0; padding: 24px; }
@@ -1052,6 +1055,8 @@ input { font: inherit; min-width: 0; }
 .app-shell .mobile-nav-item.active .navigation-icon { background:var(--accent); }
 .app-shell .mobile-nav-item { min-width:0; font-size:12px; gap:3px; }
 .app-shell .mobile-nav-item>text { overflow-wrap:anywhere; text-align:center; }
+.app-shell .mobile-nav-extended .mobile-nav-item { flex:1 1 0%; width:0; justify-content:center; font-size:11px; }
+.app-shell .mobile-nav-extended .mobile-nav-label { display:block; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .app-shell .primary-button { background:var(--accent); color:var(--on-accent); border-color:var(--accent); border-radius:var(--small-radius); }
 .app-shell .match-card,.app-shell .story-card,.app-shell .profile-card,.app-shell .account-card,.app-shell .competition-card,.app-shell .news-item,.app-shell .roster-card,.app-shell .stats-card,.app-shell .info-section,.app-shell .empty-state { background:var(--surface); border-color:var(--line); border-radius:var(--radius); }
 .app-shell .team-form-section,.app-shell .team-player-editor,.app-shell .team-page-heading,.app-shell .competition-facts,.app-shell .team-contact,.app-shell .registration-review,.app-shell .team-badge-progress { background:var(--surface-soft); color:var(--ink); border-color:var(--line); border-radius:var(--radius); }

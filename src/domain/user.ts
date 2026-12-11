@@ -1,4 +1,5 @@
 export const MAX_NICKNAME_LENGTH = 30
+export const MAX_PHONE_DIGITS = 15
 export const MAX_AVATAR_BYTES = 256 * 1024
 
 export interface UserProfile {
@@ -8,6 +9,8 @@ export interface UserProfile {
   avatarUrl: string
   avatarUploadEnabled: boolean
   role: 'user' | 'leader' | 'admin'
+  phone: string
+  activityVerifier: boolean
   createdAt: string
   updatedAt: string
 }
@@ -61,6 +64,19 @@ export function validateNickname(value: string): string {
   return nickname
 }
 
+/** Keep a user's contact number optional and normalize presentation separators. */
+export function validatePhone(value: string): string {
+  if (typeof value !== 'string') throw new UserProfileError('INVALID_PHONE', '请填写有效的联系电话。')
+  const trimmed = value.trim()
+  if (!trimmed) return ''
+  const phone = trimmed.replace(/[\s()-]/g, '')
+  const digits = phone.startsWith('+') ? phone.slice(1) : phone
+  if (!/^\+?\d+$/.test(phone) || digits.length < 7 || digits.length > MAX_PHONE_DIGITS) {
+    throw new UserProfileError('INVALID_PHONE', '联系电话需为 7–15 位数字，可带国际区号。')
+  }
+  return phone
+}
+
 /** Treat only a successful, complete server response as an authenticated profile. */
 export function parseUserProfileResponse(value: unknown): UserProfile {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -82,6 +98,7 @@ export function parseUserProfileResponse(value: unknown): UserProfile {
     || typeof profile.avatarUrl !== 'string'
     || typeof profile.avatarUploadEnabled !== 'boolean'
     || typeof profile.role !== 'string' || !['user', 'leader', 'admin'].includes(profile.role)
+    || typeof profile.phone !== 'string' || typeof profile.activityVerifier !== 'boolean'
     || typeof profile.createdAt !== 'string' || !Number.isFinite(Date.parse(profile.createdAt))
     || typeof profile.updatedAt !== 'string' || !Number.isFinite(Date.parse(profile.updatedAt))) {
     throw new UserProfileError('INVALID_RESPONSE', '个人资料返回不完整，请重试。')
@@ -92,6 +109,7 @@ export function parseUserProfileResponse(value: unknown): UserProfile {
     if (profile.avatarFileId && !/^cloud:\/\/[^\s]+$/.test(profile.avatarFileId)) throw new Error('Invalid avatar file')
     if (profile.avatarUrl && !/^https:\/\/[^\s]+$/.test(profile.avatarUrl)) throw new Error('Invalid avatar URL')
     if (profile.avatarUrl && !profile.avatarFileId) throw new Error('Incomplete avatar')
+    if (profile.phone && validatePhone(profile.phone) !== profile.phone) throw new Error('Invalid phone')
   } catch {
     throw new UserProfileError('INVALID_RESPONSE', '个人资料返回异常，请重试。')
   }
@@ -102,6 +120,8 @@ export function parseUserProfileResponse(value: unknown): UserProfile {
     avatarUrl: profile.avatarUrl,
     avatarUploadEnabled: profile.avatarUploadEnabled,
     role: profile.role as UserProfile['role'],
+    phone: profile.phone,
+    activityVerifier: profile.activityVerifier,
     createdAt: profile.createdAt,
     updatedAt: profile.updatedAt,
   }

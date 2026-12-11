@@ -1,13 +1,15 @@
 'use strict'
 const M=require('./registration-model')
 const {historyFiles,findFile}=require('./registration-attachments')
-const actions={'registrations.listAdmin':['competitionId','cursor','status'],'registrations.getAdmin':['id'],'registrations.review':['id','expectedVersion','requestId','decision','reason','playerCount'],'registrations.fileLink':['id','fileId'],'registrations.historyFiles':['id','expectedVersion','cursor']}
+const overview=require('./registration-overview')
+const actions={'registrations.listAdmin':['competitionId','cursor','status'],'registrations.overviewAdmin':overview.fields,'registrations.getAdmin':['id'],'registrations.review':['id','expectedVersion','requestId','decision','reason','playerCount'],'registrations.fileLink':['id','fileId'],'registrations.historyFiles':['id','expectedVersion','cursor']}
 function createAdminRegistrationService({store,authorize,storage,uploadsEnabled=false,now=Date.now,logger=console}){
  return async event=>{try{
   const auth=await authorize(event?.token);if(!auth.ok)return auth
   const action=event?.action
   if(!Object.hasOwn(actions,action))M.fail('INVALID_ARGUMENT','不支持的报名管理操作。')
   M.fields(event,['action','token','userInfo','tcbContext',...actions[action]])
+  if(action==='registrations.overviewAdmin')return await overview.listOverview(store,event)
   if(action==='registrations.listAdmin'){
    if(!M.CID.test(event.competitionId)||(event.cursor!=null&&!M.RID.test(event.cursor))||(event.status!=null&&!['pending','approved','rejected','cancelled'].includes(event.status)))M.fail('INVALID_ARGUMENT','请重新选择赛事并刷新名单。')
    const c=await store.competition(event.competitionId);if(!c)M.fail('NOT_FOUND','赛事不存在。')

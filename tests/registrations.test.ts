@@ -31,6 +31,22 @@ test('submission stores five fields and immutable files, requires review, snapsh
  assert.equal(parseRegistrationPage(await s.service({action:'registrations.listMine'})).registrations.length,1);assert.equal(parsePreparation(await s.service({action:'registrations.prepare',competitionId:cid})).registration?.id,r.registration.id)
  assert.equal((await s.review(parsed)).registration.status,'approved');assert.equal((await s.submit()).registration.status,'approved')
 })
+test('S2-07 preparation returns only the current leader’s default and never rewrites the submitted name',async()=>{
+ const s=fixture(),id='t_'+s.uid,event={action:'registrations.prepare',competitionId:cid}
+ const legacy=await s.service(event)
+ delete legacy.team.leaderName
+ assert.equal(parsePreparation(legacy).team?.leaderName,'')
+ s.seed('teams',id,{...s.read('teams',id),leaderName:'球队原默认名'})
+ assert.equal(parsePreparation(await s.service(event)).team?.leaderName,'球队原默认名')
+ assert.equal(parsePreparation(await s.handler('owner-b')(event)).team?.leaderName,'')
+ const submitted=await s.submit({form:{...form,leaderName:'本场填写姓名'}})
+ assert.equal(submitted.registration.form.leaderName,'本场填写姓名')
+ assert.equal(s.read('teams',id).leaderName,'球队原默认名')
+ s.seed('teams',id,{...s.read('teams',id),leaderName:'球队新默认名'})
+ const after=parsePreparation(await s.service(event))
+ assert.equal(after.team?.leaderName,'球队新默认名')
+ assert.equal(after.registration?.form.leaderName,'本场填写姓名')
+})
 test('replaced attachments remain privately readable, first binding time is stable, and reads change no records',async()=>{
  const s=fixture(),first=(await s.submit()).registration,firstTime=s.read('registrationFiles',fid).firstSubmittedAt
  assert.equal(firstTime,new Date(s.clock.value).toISOString())

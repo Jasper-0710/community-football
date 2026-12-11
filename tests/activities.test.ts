@@ -132,13 +132,14 @@ test('activity backups include owned images, preserve legacy archives and restor
   const backup=(await service({action:'backup.create',token,requestId:request})).backup;assert.equal(parseBackup(backup).assetCount,1)
   recovery.collections.activities.get(id).title='Changed'
   const fileID=f.collections.activityImages.get(cover.id).fileID,original=f.objects.get(fileID);f.objects.delete(fileID)
-  const result=await service({action:'backup.preview',token,id:backup.id,digest:backup.digest});assert.equal(result.ok,true);assert.equal(parseRestorePlan(result.plan).summary.length,22)
+  const result=await service({action:'backup.preview',token,id:backup.id,digest:backup.digest});assert.equal(result.ok,true);assert.equal(parseRestorePlan(result.plan).summary.length,28)
   assert.equal((await service({action:'backup.apply',token,planId:result.plan.id,confirmation:result.plan.confirmation})).ok,true)
   const restored=recovery.collections.activities.get(id);assert.equal(restored.title,form.title);assert.ok(restored.version>1);assert.equal(restored.requests,undefined)
   assert.deepEqual(f.objects.get(fileID),original)
-  const data=await recovery.store.snapshot(),legacy=structuredClone(data);delete legacy.activities;delete legacy.activityImages
+  const data=await recovery.store.snapshot(),legacy=structuredClone(data);delete legacy.activities;delete legacy.activityImages;delete legacy.activityRegistrations;delete legacy.pointsAccounts;delete legacy.pointsLedger
+  for(const name of M.REWARD_COLLECTIONS)delete legacy[name]
   const normalized=M.validateData(legacy);assert.deepEqual(normalized.activities,[]);assert.deepEqual(normalized.activityImages,[])
-  const preF=structuredClone(legacy);delete preF.platformImages;assert.equal(Object.keys(M.validateData(preF)).length,22)
+  const preF=structuredClone(legacy);delete preF.platformImages;assert.equal(Object.keys(M.validateData(preF)).length,28)
   const corrupt=structuredClone(data);corrupt.activityImages=[];assert.throws(()=>M.validateData(corrupt),/图片|关联/)
   const partial=structuredClone(data);delete partial.activityImages;assert.throws(()=>M.validateData(partial),/格式不完整/)
 })

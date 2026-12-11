@@ -47,7 +47,7 @@ export interface ResultInput {
 export interface MatchScheduleForm {
   competitionId: string; stage: MatchStage; round: number; groupId: string | null; slot: number | null
   homeTeamId: string | null; awayTeamId: string | null; homeFrom: string | null; awayFrom: string | null
-  scheduledAt: string; venue: string; status: MatchScheduleStatus
+  scheduledAt: string; venue: string; address?: string | null; status: MatchScheduleStatus
 }
 export interface MatchSchedule extends Omit<MatchScheduleForm, 'status'> {
   id: string; status: MatchState; homeScore: number | null; awayScore: number | null; updatedAt: string; version?: number; createdAt?: string
@@ -119,6 +119,7 @@ export function parseMatch(value: unknown, admin = false): MatchSchedule {
     || (v.groupId !== null && typeof v.groupId !== 'string') || (v.slot !== null && (!Number.isSafeInteger(v.slot) || v.slot < 1 || v.slot > 128))
     || id(v.homeTeamId, 't') === false || id(v.awayTeamId, 't') === false || id(v.homeFrom, 'm') === false || id(v.awayFrom, 'm') === false
     || !iso(v.scheduledAt) || typeof v.venue !== 'string' || !v.venue.trim() || !['scheduled', 'postponed', 'live', 'finished'].includes(v.status)
+    || v.address != null && (typeof v.address !== 'string' || Array.from(v.address.trim()).length > 160 || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(v.address))
     || (['live', 'finished'].includes(v.status) ? !score(v.homeScore) || !score(v.awayScore) : v.homeScore !== null || v.awayScore !== null) || !iso(v.updatedAt)
     || !validQualification(v.homeQualification) || !validQualification(v.awayQualification)
     || v.penalties != null && (!Array.isArray(v.penalties) || v.penalties.length !== 2 || !v.penalties.every(score) || v.penalties[0] === v.penalties[1] || v.stage === 'group' || v.status !== 'finished' || v.homeScore !== v.awayScore)
@@ -133,7 +134,7 @@ export function parseMatch(value: unknown, admin = false): MatchSchedule {
   if (result && (result.state !== v.status || result.homeScore !== v.homeScore || result.awayScore !== v.awayScore || result.penalties?.[0] !== v.penalties?.[0] || result.penalties?.[1] !== v.penalties?.[1])) return invalid()
   return { id: v.id, competitionId: v.competitionId, stage: v.stage, round: v.round, groupId: v.groupId, slot: v.slot,
     homeTeamId: v.homeTeamId, awayTeamId: v.awayTeamId, homeFrom: v.homeFrom, awayFrom: v.awayFrom, scheduledAt: v.scheduledAt,
-    venue: v.venue, status: v.status, homeScore: v.homeScore, awayScore: v.awayScore, updatedAt: v.updatedAt,
+    venue: v.venue, address: v.address?.trim() || null, status: v.status, homeScore: v.homeScore, awayScore: v.awayScore, updatedAt: v.updatedAt,
     penalties: v.penalties ? [v.penalties[0], v.penalties[1]] : null,
     homeQualification: v.homeQualification ? { groupId: v.homeQualification.groupId, rank: v.homeQualification.rank } : null,
     awayQualification: v.awayQualification ? { groupId: v.awayQualification.groupId, rank: v.awayQualification.rank } : null,

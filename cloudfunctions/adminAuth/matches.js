@@ -26,6 +26,13 @@ function text(value, label, max, required = true) {
   return result
 }
 function nullableText(value, label, max) { return value == null || value === '' ? null : text(value, label, max) }
+function matchAddress(value) {
+  if (value === null) return null
+  if (typeof value !== 'string' || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(value) || Array.from(value.trim()).length > 160) {
+    fail('INVALID_ARGUMENT', '比赛地址须为不超过160字的单行文字。')
+  }
+  return value.trim() || null
+}
 function instant(value, label) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) fail('INVALID_ARGUMENT', `${label}格式不正确。`)
   const date = new Date(value)
@@ -42,7 +49,7 @@ function positiveInt(value, label) {
   return value
 }
 function validateForm(input) {
-  fields(input, ['competitionId', 'stage', 'round', 'groupId', 'slot', 'homeTeamId', 'awayTeamId', 'homeFrom', 'awayFrom', 'scheduledAt', 'venue', 'status'])
+  fields(input, ['competitionId', 'stage', 'round', 'groupId', 'slot', 'homeTeamId', 'awayTeamId', 'homeFrom', 'awayFrom', 'scheduledAt', 'venue', 'address', 'status'])
   if (!COMPETITION_ID.test(input.competitionId)) fail('INVALID_ARGUMENT', '赛事标识无效。')
   if (!STAGES.includes(input.stage)) fail('INVALID_ARGUMENT', '比赛轮次无效。')
   const round = positiveInt(input.round, '比赛轮次')
@@ -60,6 +67,7 @@ function validateForm(input) {
     homeTeamId, awayTeamId,
     homeFrom, awayFrom,
     scheduledAt: instant(input.scheduledAt, '比赛时间'), venue: text(input.venue, '比赛场地', 120), status: input.status,
+    ...(Object.hasOwn(input, 'address') ? { address: matchAddress(input.address) } : {}),
   }
 }
 function publicResult(result) {
@@ -76,6 +84,7 @@ function recordView(record, admin = false, includeResult = false) {
   const result = { id: record._id, competitionId: record.competitionId, stage: record.stage, round: record.round, groupId: record.groupId || null,
     slot: record.slot ?? null, homeTeamId: record.homeTeamId || null, awayTeamId: record.awayTeamId || null,
     homeFrom: record.homeFrom || null, awayFrom: record.awayFrom || null, scheduledAt: new Date(record.scheduledAt).toISOString(), venue: record.venue,
+    address: record.address || null,
     status: record.status, homeScore: record.result?.homeScore ?? null, awayScore: record.result?.awayScore ?? null,
     penalties: record.result?.penalties || null, homeQualification: record.homeQualification || null, awayQualification: record.awayQualification || null,
     updatedAt: new Date(record.updatedAt).toISOString(), ...(includeResult ? { result: publicResult(record.result) } : {}) }
@@ -179,6 +188,8 @@ function createMatchService({ store, storage, authorize, now = Date.now, logger 
         fields(event, [...base, 'requestId', 'form'])
         if (typeof event.requestId !== 'string' || !/^[a-f0-9]{32}$/.test(event.requestId)) fail('INVALID_ARGUMENT', '创建请求标识无效，请重新打开排赛表单。')
         const form = validateForm(event.form)
+        // An empty address leaves the fingerprint of older create requests intact.
+        if (form.address === null) delete form.address
         const matchId = 'm_' + event.requestId, fingerprint = createHash('sha256').update(JSON.stringify(form)).digest('hex'), createdAt = now()
         return await store.transaction(matchId, async (existing, save, relatedStore = store) => {
           if (existing) {

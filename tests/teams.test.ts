@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
-import {parseManagedTeam,parseTeamPage,teamDistricts,playerPositions} from '../src/domain/team'
+import {parseManagedTeam,parseOwnedTeam,parseTeamPage,teamDistricts,playerPositions} from '../src/domain/team'
 const require=createRequire(import.meta.url)
 const {createTeamService,userId,APP_ID,DISTRICTS,POSITIONS}=require('../cloudfunctions/teamManagement/service')
 const {createAdminTeamService}=require('../cloudfunctions/adminAuth/teams')
@@ -17,7 +17,7 @@ function fixture(){
  return {...memory,handler,service,create,uid:userId(APP_ID,'owner-a')}
 }
 test('team creation atomically grants leader role, ownership and one team; exact parallel retries are idempotent',async()=>{
- const s=fixture();const r=await Promise.all([s.create(),s.create()]);assert.deepEqual(r.map(x=>x.created),[true,false]);assert.equal(s.read('users',s.uid).role,'leader');assert.equal(s.read('users',s.uid).phone,form.contactPhone);assert.equal(s.read('leaderTeamBindings',s.uid).teamId,r[0].team.id);assert.equal([...s.records.keys()].filter(x=>x.startsWith('teams/')).length,1);assert.equal(parseManagedTeam(r[0].team).playerCount,0)
+ const s=fixture();const r=await Promise.all([s.create(),s.create()]);assert.deepEqual(r.map(x=>x.created),[true,false]);assert.equal(s.read('users',s.uid).role,'leader');assert.equal(s.read('users',s.uid).phone,undefined);assert.equal(s.read('teams',r[0].team.id).contactPhone,form.contactPhone);assert.equal(s.read('leaderTeamBindings',s.uid).teamId,r[0].team.id);assert.equal([...s.records.keys()].filter(x=>x.startsWith('teams/')).length,1);assert.equal(parseManagedTeam(r[0].team).playerCount,0)
  assert.equal((await s.create({requestId:'c'.repeat(32)})).error.code,'ALREADY_EXISTS');assert.equal((await s.create({form:{...form,name:'改名字重试'}})).error.code,'ALREADY_EXISTS')
 })
 test('parallel different create requests still allow only one team',async()=>{const s=fixture();const r=await Promise.all([s.create(),s.create({requestId:'c'.repeat(32)})]);assert.equal(r.filter(x=>x.ok).length,1);assert.equal(r.filter(x=>x.error?.code==='ALREADY_EXISTS').length,1)})
@@ -38,8 +38,22 @@ test('team and player field boundaries reject invalid fields and never mutate st
  const s=fixture();await s.create();for(const change of [{name:''},{name:'中'.repeat(31)},{number:0},{number:100},{number:1.5},{number:'10'},{position:'other'},{teamId:'forged'}])assert.equal((await s.service({action:'savePlayer',id:pid,expectedVersion:1,form:{...player,...change}})).error.code,'INVALID_ARGUMENT')
  assert.equal((await s.service({action:'mine'})).team.version,1)
 })
-test('team edits preserve owner and roster, synchronize phone, and reject stale versions',async()=>{
- const s=fixture();await s.create();await s.service({action:'savePlayer',id:pid,expectedVersion:1,form:player});const r=await s.service({action:'update',expectedVersion:2,form:{...form,name:'更新球队',contactPhone:'021-12345678'}});assert.equal(r.team.playerCount,1);assert.equal(r.team.version,3);assert.equal(s.read('users',s.uid).phone,'021-12345678');assert.equal((await s.service({action:'update',expectedVersion:2,form})).error.code,'CONFLICT')
+test('team contact edits preserve the separately maintained user phone and reject stale versions',async()=>{
+ const s=fixture();s.seed('users',s.uid,{...s.read('users',s.uid),personalPhone:'+8613800000000',phone:'legacy-team-phone'});await s.create();assert.equal(s.read('users',s.uid).personalPhone,'+8613800000000');assert.equal(s.read('users',s.uid).phone,'legacy-team-phone');await s.service({action:'savePlayer',id:pid,expectedVersion:1,form:player});const r=await s.service({action:'update',expectedVersion:2,form:{...form,name:'更新球队',contactPhone:'021-12345678'}});assert.equal(r.team.playerCount,1);assert.equal(r.team.version,3);assert.equal(s.read('teams',r.team.id).contactPhone,'021-12345678');assert.equal(s.read('users',s.uid).personalPhone,'+8613800000000');assert.equal(s.read('users',s.uid).phone,'legacy-team-phone');assert.equal((await s.service({action:'update',expectedVersion:2,form})).error.code,'CONFLICT')
+})
+test('S2-07 owner saves and clears a private leader name; legacy requests still work and preserve it',async()=>{
+ const s=fixture(),created=await s.create()
+ assert.equal(parseOwnedTeam(created.team).leaderName,'')
+ assert.equal((await s.create({form:{...form,leaderName:''}})).created,false)
+ for(const leaderName of [null,'名'.repeat(31),'张\u200b三']){
+  assert.equal((await s.service({action:'update',expectedVersion:1,form:{...form,leaderName}})).error.code,'INVALID_ARGUMENT')
+ }
+ const saved=await s.service({action:'update',expectedVersion:1,form:{...form,leaderName:' 张三 '}})
+ assert.equal(parseOwnedTeam(saved.team).leaderName,'张三')
+ assert.equal((await s.handler('owner-b')({action:'mine'})).team,null)
+ assert.equal((await s.service({action:'update',expectedVersion:2,form})).team.leaderName,'张三')
+ assert.equal(s.read('teams',created.team.id).leaderName,'张三')
+ assert.equal((await s.service({action:'update',expectedVersion:3,form:{...form,leaderName:''}})).team.leaderName,'')
 })
 test('player create/update is retry safe and same-team jersey numbers stay unique under concurrency',async()=>{
  const s=fixture();await s.create();const add={action:'savePlayer',id:pid,expectedVersion:1,form:player};const r=await Promise.all([s.service(add),s.service(add)]);assert.equal(r[0].team.playerCount,1);assert.equal(r[1].team.version,2)

@@ -115,11 +115,13 @@ test('first/repeated/concurrent login creates one ordinary account without retur
   assert.equal(f.writes(), 1)
   assert.ok(results.every(result => result.ok === true))
   assert.ok(results.every(result => result.profile.id === results[0].profile.id))
-  assert.deepEqual(Object.keys(results[0].profile).sort(), ['id', 'nickname', 'avatarFileId', 'avatarUrl', 'avatarUploadEnabled', 'role', 'createdAt', 'updatedAt'].sort())
+  assert.deepEqual(Object.keys(results[0].profile).sort(), ['id', 'nickname', 'avatarFileId', 'avatarUrl', 'avatarUploadEnabled', 'role', 'phone', 'activityVerifier', 'createdAt', 'updatedAt'].sort())
   assert.equal(results[0].profile.nickname, '')
   assert.equal(results[0].profile.role, 'user')
   assert.equal(results[0].profile.avatarUrl, '')
   assert.equal(results[0].profile.avatarUploadEnabled, false)
+  assert.equal(results[0].profile.phone, '')
+  assert.equal(results[0].profile.activityVerifier, false)
   assert.ok(!JSON.stringify(results).includes('wechat-user-a'))
   assert.deepEqual(await handle({ action: 'getOrCreate' }), results[0])
 })
@@ -198,15 +200,42 @@ test('return visits preserve edits, original timestamps, roles and future server
   const stored = f.records.get(initial.profile.id)!
   stored.role = 'leader'
   stored.teamIds = ['server-team']
+  stored.personalPhone = '+8613800000000'
   const updated = await handle({ action: 'update', profile: { nickname: '领队' } })
   assert.equal(updated.ok, true)
   assert.equal(updated.profile.role, 'leader')
   assert.equal(updated.profile.createdAt, initial.profile.createdAt)
   assert.notEqual(updated.profile.updatedAt, initial.profile.updatedAt)
   assert.deepEqual(f.records.get(initial.profile.id)!.teamIds, ['server-team'])
+  assert.equal(updated.profile.phone, '+8613800000000', 'nickname-only updates preserve the personal phone')
+  assert.equal(f.records.get(initial.profile.id)!.personalPhone, '+8613800000000')
   assert.deepEqual(await handle({ action: 'getOrCreate' }), updated)
   f.records.get(initial.profile.id)!.role = 'admin'
   assert.equal((await handle({ action: 'getOrCreate' })).profile.role, 'admin')
+})
+
+test('a user can maintain and clear only their own phone; verifier grants remain server-controlled', async () => {
+  const f = fixture()
+  const owner = f.handler('owner'), other = f.handler('other')
+  const initial = await owner({ action: 'getOrCreate' })
+  for (const phone of ['13800000000', '+86 138-0000-0000', '1234567']) {
+    const saved = await owner({ action: 'update', profile: { nickname: '本人', phone } })
+    assert.equal(saved.ok, true)
+    assert.equal(saved.profile.phone, phone.replace(/[\s()-]/g, ''))
+    assert.equal(f.records.get(initial.profile.id).personalPhone, saved.profile.phone)
+    assert.equal(f.records.get(initial.profile.id).phone, undefined, 'personal phone has a dedicated field')
+  }
+  for (const phone of ['123456', '1234567890123456', '138abc00000', '++13800000000']) {
+    const rejected = await owner({ action: 'update', profile: { nickname: '本人', phone } })
+    assert.equal(rejected.error.code, 'INVALID_PHONE')
+  }
+  const unauthorized = await owner({ action: 'update', profile: { nickname: '本人', phone: '13800000000', activityVerifier: true } })
+  assert.equal(unauthorized.error.code, 'INVALID_ARGUMENT')
+  assert.equal((await owner({ action: 'update', profile: { nickname: '本人', phone: '' } })).profile.phone, '')
+  const otherProfile = await other({ action: 'getOrCreate' })
+  assert.equal(otherProfile.profile.phone, '')
+  assert.equal(otherProfile.profile.activityVerifier, false)
+  assert.equal(f.records.get(initial.profile.id).activityVerifier, false)
 })
 
 test('concurrent reads do not reset profile updates or overwrite independent server fields', async () => {

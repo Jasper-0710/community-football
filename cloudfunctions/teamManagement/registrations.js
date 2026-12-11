@@ -39,7 +39,7 @@ function createRegistrationService({store,context,storage,uploadsEnabled=false,e
     const c=await tx.get('competitions',event.competitionId);if(!c||!c.displayEnabled)M.fail('NOT_FOUND','赛事不存在或暂未公开。')
     const team=await ownTeam(tx,uid),r=team?await tx.get('registrations',M.registrationId(c._id,team._id)):null
     if(r&&r.ownerUserId!==uid)throw new Error('Unexpected owner')
-    return {ok:true,team:team?{id:team._id,name:team.name,district:team.district,contactPhone:team.contactPhone}:null,registration:r?M.detail(r):null,uploadsEnabled,
+    return {ok:true,team:team?{id:team._id,name:team.name,district:team.district,contactPhone:team.contactPhone,leaderName:team.leaderName||''}:null,registration:r?M.detail(r):null,uploadsEnabled,
      competition:{id:c._id,name:c.name,registrationEnabled:c.registrationEnabled,registrationStartAt:c.registrationStartAt,registrationEndAt:c.registrationEndAt,registrationConfig:c.registrationConfig||null,rulesVersion:c.registrationRulesVersion||1,registrationStats:M.stats(c)},serverTime:new Date(now()).toISOString()}
    })
   }

@@ -15,8 +15,9 @@ function text(v, label, max, required = true, multiline = false) {
   return s
 }
 function teamForm(v) {
-  fields(v, ['name','district','description','contactPhone'])
+  fields(v, ['name','district','description','contactPhone','leaderName'])
   const form = { name: text(v.name, '队名', 40), district: v.district, description: text(v.description, '球队介绍', 500, false, true), contactPhone: text(v.contactPhone, '联系电话', 30) }
+  if (Object.hasOwn(v, 'leaderName')) form.leaderName = text(v.leaderName, '领队姓名', 30, false)
   if (!DISTRICTS.includes(form.district)) fail('INVALID_ARGUMENT', '请选择所属区。')
   // Permit mobile/landline/international numbers; no assumption that every leader has a mainland mobile.
   const digits = form.contactPhone.replace(/[+()\s-]/g, '')
@@ -35,7 +36,7 @@ function publicPlayer(p) { return { id:p.id, name:p.name, number:p.number, posit
 function result(team, user, badgeUploadEnabled = false) {
   return { id:team._id, name:team.name, district:team.district, description:team.description, contactPhone:team.contactPhone,
     status:team.status||'active', dissolvedAt:team.dissolvedAt||null,
-    leaderNickname:user.nickname, version:team.version, playerCount:team.roster.length, players:team.roster.map(publicPlayer).sort((a,b)=>a.number-b.number),
+    leaderNickname:user.nickname, leaderName:team.leaderName||'', version:team.version, playerCount:team.roster.length, players:team.roster.map(publicPlayer).sort((a,b)=>a.number-b.number),
     badgeUploadEnabled, badgeId:team.badgeId||'', _badgeFileId:team.badgeFileId||'', hasBadge:!!team.badgeFileId, badgeUrl:'', createdAt:team.createdAt, updatedAt:team.updatedAt }
 }
 function version(v) { if (!Number.isSafeInteger(v) || v < 1) fail('INVALID_ARGUMENT', '球队版本无效，请重新读取资料。') }
@@ -70,7 +71,10 @@ function createTeamService({ store, context, storage, badgeUploadEnabled = false
         const timestamp = now()
         if (action === 'create') {
           if (!user.nickname?.trim()) fail('PROFILE_REQUIRED', '请先在个人中心填写昵称，再创建球队。')
-          const fingerprint = createHash('sha256').update(JSON.stringify(form)).digest('hex')
+          // An omitted or empty name must still match older create receipts.
+          const {leaderName,...baseForm}=form
+          const createdForm=leaderName?form:baseForm
+          const fingerprint = createHash('sha256').update(JSON.stringify(createdForm)).digest('hex')
           if (team) {
             if (team.creationRequestId !== event.requestId || team.creationFingerprint !== fingerprint) fail('ALREADY_EXISTS', '你已经管理一支球队，请返回查看我的球队。')
             return { ok:true, team:result(team,user,badgeUploadEnabled), created:false }
@@ -82,11 +86,11 @@ function createTeamService({ store, context, storage, badgeUploadEnabled = false
           if (legacy && !binding) fail('SERVICE_UNAVAILABLE','球队归属资料暂不可用，请联系平台负责人。')
           if (binding && (!Number.isSafeInteger(binding.lastTeamVersion) || binding.lastTeamVersion < 1)) fail('SERVICE_UNAVAILABLE','球队归属资料暂不可用，请联系平台负责人。')
           const id = binding ? nextId : legacyId
-          team = { _id:id, schemaVersion:1, status:'active', leaderUserId:uid, ...form, badgeFileId:'', roster:[], version:(binding?.lastTeamVersion||0)+1,
+          team = { _id:id, schemaVersion:1, status:'active', leaderUserId:uid, ...createdForm, badgeFileId:'', roster:[], version:(binding?.lastTeamVersion||0)+1,
             creationRequestId:event.requestId, creationFingerprint:fingerprint, createdAt:timestamp, updatedAt:timestamp }
           await tx.set('teams',id,team)
           await tx.set('leaderTeamBindings',uid,{teamId:id,createdAt:timestamp})
-          await tx.set('users',uid,{...user,role:user.role === 'admin' ? 'admin' : 'leader',phone:form.contactPhone,updatedAt:timestamp})
+          await tx.set('users',uid,{...user,role:user.role === 'admin' ? 'admin' : 'leader',updatedAt:timestamp})
           return { ok:true, team:result(team,user,badgeUploadEnabled), created:true }
         }
         if (!team && action==='dissolve' && binding?.lastDissolution?.expectedVersion===event.expectedVersion && binding.lastDissolution.name===event.confirmName) return {ok:true,team:null,dissolved:true}
@@ -107,7 +111,9 @@ function createTeamService({ store, context, storage, badgeUploadEnabled = false
         if (action === 'update') {
           sameVersion(team,event.expectedVersion)
           team = {...team,...form,version:team.version+1,updatedAt:timestamp}
-          await tx.set('users',uid,{...user,phone:form.contactPhone,updatedAt:timestamp})
+          // Team contact details belong to the team record. Keep the user's
+          // separately maintained personal phone unchanged.
+          await tx.set('users',uid,{...user,updatedAt:timestamp})
         } else {
           const previous = await tx.get('players',event.id)
           if (previous && previous.teamId !== team._id) fail('FORBIDDEN', '只能管理本人球队的球员。')

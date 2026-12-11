@@ -1,8 +1,9 @@
 'use strict'
 const {badgeView}=require('./team-badge-model')
 const M=require('./team-profile-model')
+const {keyword}=require('./admin-list-filters')
 const actions={
- 'teams.listAdmin':['cursor'],'teams.getAdmin':['id'],'teams.leadersAdmin':['cursor'],
+ 'teams.listAdmin':['cursor','keyword','district'],'teams.getAdmin':['id'],'teams.leadersAdmin':['cursor'],
  'teams.createAdmin':['requestId','leaderId','form'],
  'teams.updateAdmin':['id','expectedVersion','requestId','form'],
  'teams.savePlayerAdmin':['id','expectedVersion','requestId','playerId','form'],
@@ -41,7 +42,8 @@ function createAdminTeamService({store,storage,authorize,now=()=>new Date().toIS
   if(['teams.listAdmin','teams.leadersAdmin'].includes(action)){
    const leaders=action==='teams.leadersAdmin'
    if(event.cursor!=null&&(typeof event.cursor!=='string'||!(leaders?M.USER:M.TEAM).test(event.cursor)))M.fail('INVALID_ARGUMENT','分页位置无效，请刷新列表。')
-   const rows=await (leaders?store.leaders(event.cursor||null,21):store.list(event.cursor||null,21))
+   if(!leaders&&event.district!==undefined&&!M.DISTRICTS.includes(event.district))M.fail('INVALID_ARGUMENT','请选择所属区。')
+   const rows=await (leaders?store.leaders(event.cursor||null,21):store.list(event.cursor||null,21,{keyword:keyword(event.keyword,'球队名称',40,M.fail),district:event.district}))
    const nextCursor=rows.length>20?rows[19]._id:null
    if(!leaders)return {ok:true,teams:await Promise.all(rows.slice(0,20).map(async r=>({...summary(r),...await badgeView(r,storage)}))),nextCursor}
    const options=[]
@@ -98,7 +100,7 @@ function createAdminTeamService({store,storage,authorize,now=()=>new Date().toIS
     if(next){
      await tx.set('leaderTeamBindings',next.user._id,{teamId:team._id,createdAt:at})
      await tx.set('users',next.user._id,{...next.user,role:next.user.role==='admin'?'admin':'leader',phone:team.contactPhone,updatedAt:at})
-     team={...team,leaderUserId:next.user._id,version:nextVersion};user=next.user
+     team={...team,leaderUserId:next.user._id,leaderName:'',version:nextVersion};user=next.user
     }else team={...team,status:'dissolved',dissolvedAt:at,leaderNicknameSnapshot:user.nickname,version:nextVersion}
    }else if(action==='teams.updateAdmin'){
     team={...team,...form,version:team.version+1}

@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
 const require = createRequire(import.meta.url)
+const previewOnly = process.argv.includes('--preview')
 const { createAdminService, createAccount } = require('../cloudfunctions/adminAuth/service.js')
 const { createApplicationRouter, createCompetitionService, PUBLIC_ACTIONS: COMPETITION_PUBLIC_ACTIONS } = require('../cloudfunctions/adminAuth/competitions.js')
 const { createMatchService, PUBLIC_ACTIONS: MATCH_PUBLIC_ACTIONS } = require('../cloudfunctions/adminAuth/matches.js')
@@ -32,6 +33,8 @@ const home = 't_' + 'a'.repeat(64)
 const away = 't_' + 'b'.repeat(64)
 const pending = 't_' + 'f'.repeat(64)
 const timestamp = new Date(now).toISOString()
+const initialAddress = '杨浦区国和路 100 号，东门入场'
+const updatedAddress = '杨浦区国和路 100 号，改从北门入场，沿足球场外侧步行至 3 号入口'
 competitionMemory.records.set(cid, { _id: cid, name: 'D06真实赛程联调赛', description: '后台赛程页面与前台公开赛程联调。', format: 'round_robin', formatDescription: '循环赛。', startDate: '2026-11-20', endDate: '2026-12-01', venue: '社区足球场', registrationRequirements: '提交完整球队资料。', registrationStartAt: null, registrationEndAt: null, registrationEnabled: false, displayEnabled: true, registrationStats: { pending: 0, approved: 0, occupied: 0 }, registrationRulesVersion: 1, version: 1, createdAt: timestamp, updatedAt: timestamp })
 const teamRecords = new Map([
   [home, { _id: home, name: '江湾联队', district: '虹口区', description: '', contactPhone: '021-11112222', status: 'active', version: 1, roster: [], createdAt: timestamp, updatedAt: timestamp, leaderUserId: 'u-home' }],
@@ -72,11 +75,23 @@ const http = createHttpHandler(router, [adminOrigin, publicOrigin], [...COMPETIT
 const server = createHttpsServer({ key: await readFile(`${certDir}/key.pem`), cert: await readFile(`${certDir}/cert.pem`) }, async (req, res) => { let body = ''; for await (const chunk of req) body += chunk; const result = await http({ httpMethod: req.method, headers: req.headers, body }); res.writeHead(result.statusCode, result.headers); res.end(result.body) })
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
 const apiUrl = `https://127.0.0.1:${server.address().port}/api`
-process.env.VITE_ADMIN_API_URL = apiUrl
+process.env.VITE_ADMIN_API_URL = previewOnly ? adminOrigin + '/api' : apiUrl
 await fs.mkdir('.tools', { recursive: true })
 const publicConfig = resolve('.tools/d06-public.vite.config.ts')
 await fs.writeFile(publicConfig, "import base from '../vite.config'; export default env => ({ ...base(env), cacheDir: '.tools/d06-public-vite-cache', server: { host: '127.0.0.1', port: 5178, strictPort: true, hmr: false } })\n")
-const adminVite = await createViteServer({ configFile: 'admin/vite.config.ts', mode: 'test', cacheDir: resolve('.tools/d06-admin-vite-cache'), server: { host: '127.0.0.1', port: 5176, strictPort: true, hmr: false } }); await adminVite.listen()
+const adminVite = await createViteServer({ configFile: 'admin/vite.config.ts', mode: 'test', cacheDir: resolve('.tools/d06-admin-vite-cache'), server: { host: '127.0.0.1', port: 5176, strictPort: true, hmr: false, ...(previewOnly ? { proxy: { '/api': { target: apiUrl, secure: false } } } : {}) } }); await adminVite.listen()
+if (previewOnly) {
+  const session = await auth({ action: 'login', username: 'admin', password })
+  const result = await matches({ action: 'matches.create', token: session.token, requestId: '1'.repeat(32), form: {
+    competitionId: cid, stage: 'group', round: 1, groupId: 'A组', slot: null, homeTeamId: home, awayTeamId: away, homeFrom: null, awayFrom: null,
+    scheduledAt: '2026-11-20T08:00:00.000Z', venue: '社区足球场', address: initialAddress, status: 'scheduled',
+  } })
+  assert.equal(result.ok, true)
+  await auth({ action: 'logout', token: session.token })
+  console.log(`比赛独立地址模拟后台：${adminOrigin}\n本地账号：admin\n临时密码：${password}`)
+  const stop = () => { server.closeAllConnections(); server.close(); void adminVite.close().then(async () => { await fs.rm(certDir, { recursive: true, force: true }); await fs.rm(publicConfig, { force: true }) }) }
+  process.once('SIGINT', stop); process.once('SIGTERM', stop)
+} else {
 const { spawn } = await import('node:child_process')
 const publicServer = spawn('node', ['node_modules/@dcloudio/vite-plugin-uni/bin/uni.js', '--config', publicConfig, '--host', '127.0.0.1', '--port', '5178'], { detached: true, env: { ...process.env, CHOKIDAR_USEPOLLING: 'true', VITE_COMPETITION_API_URL: apiUrl }, stdio: ['ignore', 'pipe', 'pipe'] })
 let publicLog = ''; publicServer.stdout.on('data', chunk => { publicLog += chunk }); publicServer.stderr.on('data', chunk => { publicLog += chunk })
@@ -95,8 +110,8 @@ try {
   assert.equal(publicResponse.status(), 200); check('公开查询无需登录，管理赛程接口拒绝未授权请求')
   await admin.goto(adminOrigin, { waitUntil: 'networkidle' }); await admin.getByLabel('管理员账号', { exact: true }).fill('admin'); await admin.getByLabel('登录密码', { exact: true }).fill(password); await admin.getByRole('button', { name: '登录管理后台' }).click(); await admin.locator('.workspace').waitFor(); await admin.getByRole('button', { name: '赛程与对阵', exact: true }).click(); await admin.locator('.matches-admin').waitFor(); await admin.getByRole('button', { name: '新增比赛', exact: true }).click()
   await admin.locator('#match-home').waitFor(); assert.equal(await admin.locator('#match-home option').count(), 3); assert.equal(await admin.locator('#match-home').innerText().then(text => text.includes('尚未审核球队')), false); check('后台仅提供本赛事报名审核已通过的球队')
-  await admin.locator('#match-stage').selectOption('group'); await admin.locator('#match-round').fill('1'); await admin.locator('#match-group').fill('A组'); await admin.locator('#match-home').selectOption(home); await admin.locator('#match-away').selectOption(away); await admin.locator('#match-time').fill('2026-11-20T16:00'); await admin.locator('#match-venue').fill('社区足球场'); await admin.getByRole('button', { name: '保存比赛', exact: true }).click(); await admin.getByText('比赛已排入赛程。', { exact: true }).waitFor(); assert.equal(matchRecords.size, 1); check('后台可以创建真实赛程并写入事务存储')
-  await admin.getByRole('button', { name: '编辑', exact: true }).click(); await admin.locator('#match-time').fill('2026-11-20T17:00'); await admin.locator('#match-status').selectOption('postponed'); await admin.getByRole('button', { name: '保存比赛', exact: true }).click(); await admin.getByText('赛程已保存。', { exact: true }).waitFor(); assert.equal([...matchRecords.values()][0].status, 'postponed'); check('后台编辑使用版本控制并能标记延期')
+  await admin.locator('#match-stage').selectOption('group'); await admin.locator('#match-round').fill('1'); await admin.locator('#match-group').fill('A组'); await admin.locator('#match-home').selectOption(home); await admin.locator('#match-away').selectOption(away); await admin.locator('#match-time').fill('2026-11-20T16:00'); await admin.locator('#match-venue').fill('社区足球场'); await admin.getByLabel('详细地址（选填）', { exact: true }).fill(initialAddress); await admin.getByRole('button', { name: '保存比赛', exact: true }).click(); await admin.getByText('比赛已排入赛程。', { exact: true }).waitFor(); assert.equal(matchRecords.size, 1); assert.equal([...matchRecords.values()][0].address, initialAddress); check('后台可创建赛程并独立保存详细地址')
+  await admin.getByRole('button', { name: '编辑', exact: true }).click(); assert.equal(await admin.locator('#match-address').inputValue(), initialAddress); await admin.locator('#match-address').fill(updatedAddress); await admin.locator('#match-time').fill('2026-11-20T17:00'); await admin.locator('#match-status').selectOption('postponed'); await admin.getByRole('button', { name: '保存比赛', exact: true }).click(); await admin.getByText('赛程已保存。', { exact: true }).waitFor(); await admin.getByText('详细地址：' + updatedAddress, { exact: true }).waitFor(); assert.equal([...matchRecords.values()][0].status, 'postponed'); check('后台回填和修改详细地址，保留版本控制与延期操作')
   const firstId = [...matchRecords.keys()][0]
   await admin.getByRole('button', { name: '新增比赛', exact: true }).click(); await admin.locator('#match-home').selectOption(home); await admin.locator('#match-away').selectOption(away); await admin.locator('#match-time').fill('2026-11-21T01:00'); await admin.locator('#match-venue').fill('凌晨测试球场'); await admin.getByRole('button', { name: '保存比赛', exact: true }).click(); await admin.locator('.competition-form').waitFor({ state: 'hidden' })
   await admin.getByRole('button', { name: '新增比赛', exact: true }).click(); await admin.locator('#match-stage').selectOption('semi'); await admin.locator('#match-home-from').selectOption(firstId); await admin.locator('#match-time').fill('2026-11-22T15:00'); await admin.locator('#match-venue').fill('淘汰赛球场'); await admin.getByRole('button', { name: '保存比赛', exact: true }).click(); await admin.locator('.competition-form').waitFor({ state: 'hidden' }); assert.equal(matchRecords.size, 3); check('后台可安排北京时间凌晨比赛及选择前序比赛作为晋级来源')
@@ -105,7 +120,7 @@ try {
     if (attempt === 99) throw new Error('Public Vite server did not start: ' + publicLog)
     await new Promise(resolve => setTimeout(resolve, 200))
   }
-  await user.goto(`${publicOrigin}/#/pages/index/index?tab=tournament`, { waitUntil: 'networkidle' }); await user.getByRole('button', { name: '真实赛程', exact: true }).click(); await user.locator('.public-schedule .schedule-picker').first().getByText('D06真实赛程联调赛', { exact: true }).waitFor(); await user.locator('.public-schedule-card').filter({ hasText: '2026-11-20 17:00' }).getByText('已延期', { exact: true }).waitFor(); assert.equal(await user.locator('.public-schedule-card').count(), 3); check('前台完整赛程读取公开赛事、真实队名、北京时间和延期状态')
+  await user.goto(`${publicOrigin}/#/pages/index/index?tab=tournament`, { waitUntil: 'networkidle' }); await user.getByRole('button', { name: '赛程信息', exact: true }).click(); await user.locator('.public-schedule .schedule-picker').first().getByText('D06真实赛程联调赛', { exact: true }).waitFor(); await user.locator('.public-schedule-card').filter({ hasText: '2026-11-20 17:00' }).getByText('已延期', { exact: true }).waitFor(); assert.equal(await user.locator('.public-schedule-card').count(), 3); check('前台完整赛程读取公开赛事、真实队名、北京时间和延期状态')
   const firstCard = user.locator('.public-schedule-card').filter({ hasText: '2026-11-20 17:00' })
   await firstCard.locator('.team-badge img').evaluate(img => img.decode())
   assert.equal(await firstCard.locator('.unknown-badge').innerText(), '徐汇')
@@ -118,6 +133,8 @@ try {
   for (const width of [390, 320]) { await admin.setViewportSize({ width, height: 844 }); await user.setViewportSize({ width, height: 844 }); assert.equal(await admin.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true); assert.equal(await user.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true); await admin.screenshot({ path: `${out}/admin-${width}.png`, fullPage: true }); await user.screenshot({ path: `${out}/public-${width}.png`, fullPage: true }); check(`${width}px后台和前台赛程页面无横向溢出`) }
   await user.locator('.public-schedule-card').click()
   await user.locator('.match-detail-page').waitFor()
+  await user.locator('.detail-match-address').getByText(updatedAddress, { exact: true }).waitFor()
+  await user.locator('.detail-match-bottom').getByText('社区足球场', { exact: true }).waitFor()
   await user.locator('.detail-team .team-badge img').evaluate(img => img.decode())
   assert.equal(await user.locator('.detail-team .unknown-badge').innerText(), '徐汇')
   for (const width of [390, 320]) { await user.setViewportSize({ width, height: 844 }); assert.equal(await user.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true); await user.screenshot({ path: `${out}/detail-${width}.png`, fullPage: true }) }
@@ -127,7 +144,18 @@ try {
   await user.locator('.detail-team .unknown-badge').getByText('江湾', { exact: true }).waitFor()
   assert.equal(await user.locator('.detail-team .team-badge').count(), 0)
   check('队徽图片失效时回退球队简称，比赛详情继续正常展示')
+  const scheduled = admin.locator('.match-admin-row').filter({ hasText: updatedAddress })
+  await scheduled.getByRole('button', { name: '编辑', exact: true }).click()
+  await admin.locator('#match-address').clear()
+  await admin.getByRole('button', { name: '保存比赛', exact: true }).click()
+  await admin.locator('.competition-form').waitFor({ state: 'hidden' })
+  assert.equal(matchRecords.get(firstId).address, null)
+  await user.reload({ waitUntil: 'networkidle' })
+  await user.locator('.detail-match-bottom').getByText('社区足球场', { exact: true }).waitFor()
+  assert.equal(await user.locator('.detail-match-address').count(), 0)
+  check('比赛详情在窄屏展示完整地址；后台清空后前台恢复仅显示原场地')
   assert.deepEqual(errors, [])
   await fs.writeFile(`${out}/report.json`, JSON.stringify({ checks, errors, validation: 'Isolated HTTPS API with transactional auth, competition, team and match stores; not cloud deployment evidence.', generatedAt: new Date().toISOString() }, null, 2))
   console.log(`Verified ${checks.length} D06 browser flows.`)
 } catch (error) { await fs.writeFile(`${out}/failure.txt`, (await admin.locator('body').innerText().catch(() => '')) + '\nPUBLIC\n' + (await user.locator('body').innerText().catch(() => '')) + '\nERRORS\n' + JSON.stringify(errors) + '\nLOG\n' + publicLog); throw error } finally { await browser.close(); await adminVite.close(); try { process.kill(-publicServer.pid, 'SIGTERM') } catch {} server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); await fs.rm(certDir, { recursive: true, force: true }) }
+}

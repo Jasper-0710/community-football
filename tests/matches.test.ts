@@ -47,6 +47,40 @@ test('public schedule hides unpublished events and supports stable team filterin
   assert.equal((await f.service({ action: 'matches.getPublic', id: 'm_' + 'a'.repeat(32) })).error.code, 'NOT_FOUND')
 })
 
+test('a match address is optional, independently editable and exposed only for visible matches', async () => {
+  const f = fixture(), token = 'admin-token', requestId = '2'.repeat(32)
+  const oldCreate = { action: 'matches.create', requestId, token, form: f.form }
+  const legacy = await f.service(oldCreate)
+  assert.equal(legacy.ok, true)
+  const id = legacy.match.id
+  const { address: _address, ...oldPayload } = legacy.match
+  assert.equal(parseMatch(oldPayload).address, null)
+  assert.equal((await f.service({ ...oldCreate, form: { ...f.form, address: '  ' } })).created, false)
+
+  const update = (version: number, form: object, credential = token) => f.service({ action: 'matches.update', id, expectedVersion: version, form, token: credential })
+  const detail = () => f.service({ action: 'matches.getPublic', id })
+  const address = '上海市杨浦区国和路 100 号，东门入场'
+  const withAddress = { ...f.form, address: '  ' + address + '  ' }
+  assert.equal((await update(1, withAddress, 'bad')).error.code, 'UNAUTHORIZED')
+  const updated = await update(1, withAddress)
+  assert.equal(parseMatch(updated.match, true).address, address)
+  assert.equal(parseMatch((await detail()).match).address, address)
+  assert.equal((await detail()).match.venue, f.form.venue)
+  assert.equal((await update(1, { ...f.form, address: null })).error.code, 'CONFLICT')
+  for (const invalid of [123, '路'.repeat(161), '东门\n西门']) {
+    assert.equal((await update(2, { ...f.form, address: invalid })).error.code, 'INVALID_ARGUMENT')
+  }
+  assert.equal((await update(2, f.form)).match.address, address)
+  assert.equal((await update(3, { ...f.form, address: null })).match.address, null)
+  assert.equal(parseMatch((await detail()).match).venue, f.form.venue)
+
+  const withNewAddress = await f.service({ ...oldCreate, requestId: '3'.repeat(32), form: withAddress })
+  assert.equal(withNewAddress.match.address, address)
+  assert.equal(parseMatchPage(await f.service({ action: 'matches.listPublic', competitionId: cid })).matches.find(m => m.id === withNewAddress.match.id)?.address, address)
+  f.competitions.set(cid, { ...f.competitions.get(cid), displayEnabled: false })
+  assert.equal((await f.service({ action: 'matches.getPublic', id: withNewAddress.match.id })).error.code, 'NOT_FOUND')
+})
+
 test('public schedule and detail expose scoped badge URLs and sign each team once per page', async () => {
   const f = fixture()
   for (const requestId of ['1', '2']) await f.service({ action: 'matches.create', requestId: requestId.repeat(32), form: f.form, token: 'admin-token' })

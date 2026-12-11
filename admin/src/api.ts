@@ -4,6 +4,7 @@ import {parseLeaderPage,parseTeamMutation,type TeamMutation} from '../../src/dom
 import {parsePlatformSettings,type PlatformForm} from '../../src/domain/platform-settings'
 import {platformImageId,parsePlatformUploadedImage} from '../../src/domain/external-entries'
 import {parseCleanupResult} from './registration-maintenance'
+import {parseRegistrationOverview,type RegistrationOverviewFilters} from './registration-overview'
 import { parseMatch, parseMatchPage, type MatchScheduleForm } from '../../src/domain/match'
 import { parseStandings, parseResultHistory, parseResultRestorePreview, parseResultRestoreAck, type ResultRestoreTarget, type ResultRestoreRequest, type StandingsRules, type ResultInput } from '../../src/domain/standings'
 import type { GroupQualification } from '../../src/domain/match'
@@ -12,6 +13,10 @@ import { parseNewsImage, parseNewsImageConfig, parseNewsImageUpload, parseNewsIm
 import { parseLiveEntry, parseLivePage, parseLiveUploadedImage, parseLiveImageUpload, parseLiveImageCleanup, type LiveForm } from '../../src/domain/match-live'
 import { parseEvaluationAdmin, parseEvaluationConfig, type EvaluationAdmin, type EvaluationConfig } from '../../src/domain/evaluation'
 import { parseActivity, parseActivityPage, parseActivityMutation, parseActivityImage, validActivityImageId, type ActivityFilters, type ActivityForm } from '../../src/domain/activity'
+import { parseManagedUserPage, parseActivityVerifierAck } from '../../src/domain/activity-verifier'
+import { parseAdminActivityRegistrations, type ActivityRegistrationStatus } from '../../src/domain/activity-registration'
+import { parseAdminPoints, parsePointsAdjustment, type PointsAdjustment, type PointsTarget } from '../../src/domain/points'
+import { parseReward, parseRewardOrder, parseRewardPage, type RewardKind, type RewardStatus, type SaveReward, type SettleReward } from '../../src/domain/rewards'
 export interface AdminSession {
   admin: { username: string; displayName: string; role: 'admin' }
   expiresAt: string
@@ -61,7 +66,24 @@ export function createAdminApi(baseUrl: string, fetcher: typeof fetch = fetch, t
     } finally { clearTimeout(timer) }
   }
   return {
+    async rewardCatalog(token:string,kind:RewardKind,cursor?:string) { return parseRewardPage(await request('rewards.catalogAdmin',{kind,...(cursor ? {cursor} : {})},token),parseReward) },
+    async rewardOrders(token:string,filters:{kind?:RewardKind;status?:RewardStatus;code?:string},cursor?:string) { return parseRewardPage(await request('rewards.ordersAdmin',{...filters,...(cursor ? {cursor} : {})},token),parseRewardOrder) },
+    async saveReward(token:string,fields:SaveReward) {
+      const reward=parseReward((await request('rewards.saveAdmin',fields,token)).reward)
+      if (reward.id !== fields.id || reward.version !== fields.expectedVersion+1) throw new AdminApiError('INVALID_RESPONSE','奖品保存回执不匹配。')
+      return reward
+    },
+    async settleReward(token:string,fields:SettleReward) {
+      const order=parseRewardOrder((await request(fields.reason ? 'rewards.cancelAdmin' : 'rewards.redeemAdmin',fields,token)).order)
+      if (order.id !== fields.code || order.status !== (fields.reason ? 'cancelled' : 'redeemed')) throw new AdminApiError('INVALID_RESPONSE','奖品处理回执不匹配。')
+      return order
+    },
+    async users(token:string,query='',cursor?:string){return parseManagedUserPage(await request('users.listAdmin',{query,...(cursor?{cursor}:{})},token))},
+    async points(token: string, target: PointsTarget, cursor?: string) { return parseAdminPoints(await request('points.listAdmin', { ...target, ...(cursor ? { cursor } : {}) }, token), target, cursor) },
+    async adjustPoints(token: string, adjustment: PointsAdjustment) { return parsePointsAdjustment(await request('points.adjustAdmin', adjustment, token), adjustment) },
+    async setActivityVerifier(token:string,fields:{id:string;expectedUpdatedAt:string;requestId:string;activityVerifier:boolean}){return parseActivityVerifierAck(await request('users.setActivityVerifierAdmin',fields,token),fields.requestId,fields.id)},
     async activities(token:string,filters:ActivityFilters={},cursor?:string){return parseActivityPage(await request('activities.listAdmin',{...filters,...(cursor?{cursor}:{})},token),true)},
+    async activityRegistrations(token:string,activityId:string,filters:{query:string;status?:ActivityRegistrationStatus},cursor?:string){return parseAdminActivityRegistrations(await request('activityRegistrations.listAdmin',{activityId,...filters,...(cursor?{cursor}:{})},token),activityId)},
     async activity(token:string,id:string){const a=parseActivity((await request('activities.getAdmin',{id},token)).activity,true,true);if(a.id!==id)throw new AdminApiError('INVALID_RESPONSE','活动与本次请求不匹配。');return a},
     async createActivity(token:string,requestId:string,form:ActivityForm){return parseActivityMutation(await request('activities.create',{requestId,form},token))},
     async updateActivity(token:string,id:string,expectedVersion:number,requestId:string,form:ActivityForm){return parseActivityMutation(await request('activities.update',{id,expectedVersion,requestId,form},token))},
@@ -118,17 +140,18 @@ export function createAdminApi(baseUrl: string, fetcher: typeof fetch = fetch, t
     async restoreResult(token: string, form: ResultRestoreRequest) { return parseResultRestoreAck(await request('standings.restoreResult', form as unknown as Record<string, unknown>, token), form) },
     async cleanupRegistrationFiles(token:string,dryRun=true,cursor?:string) { const r=await request('registrations.cleanup',{dryRun,...(cursor?{cursor}:{})},token);if(r.dryRun!==dryRun)throw new AdminApiError('INVALID_RESPONSE','材料维护返回异常，请重新检查。');return parseCleanupResult(r) },
     async registrations(token:string,competitionId:string,status?:string,cursor?:string) { const r=await request('registrations.listAdmin',{competitionId,...(status?{status}:{}),...(cursor?{cursor}:{})},token);return {...parseRegistrationPage(r),stats:parseRegistrationStats(r.stats)} },
+    async registrationOverview(token:string,filters:RegistrationOverviewFilters,cursor?:string) { return parseRegistrationOverview(await request('registrations.overviewAdmin',{...filters,...(cursor?{cursor}:{})},token),filters) },
     async registration(token:string,id:string) { return parseRegistration((await request('registrations.getAdmin',{id},token)).registration) },
     async reviewRegistration(token:string,id:string,expectedVersion:number,requestId:string,decision:'approved'|'rejected',reason:string,playerCount:number|null) { return parseRegistration((await request('registrations.review',{id,expectedVersion,requestId,decision,reason,playerCount},token)).registration) },
     async registrationFile(token:string,id:string,fileId:string) { return parseFileLink(await request('registrations.fileLink',{id,fileId},token)) },
     async registrationFileHistory(token:string,id:string,expectedVersion:number,cursor?:string) { return parseRegistrationFileHistory(await request('registrations.historyFiles',{id,expectedVersion,...(cursor?{cursor}:{})},token),id,expectedVersion) },
     async cleanupTeamBadges(token:string,dryRun=true,cursor?:string) {const result=parseBadgeCleanup(await request('teams.badges.cleanup',{dryRun,...(cursor?{cursor}:{})},token));if(result.dryRun!==dryRun)throw new AdminApiError('INVALID_RESPONSE','队徽清理回执异常。');return result},
-    async teams(token: string, cursor?: string) { return parseTeamPage(await request('teams.listAdmin', cursor ? { cursor } : {}, token)) },
+    async teams(token: string, cursor?: string, filters?: { keyword?:string; district?:string }) { return parseTeamPage(await request('teams.listAdmin', { ...filters, ...(cursor ? { cursor } : {}) }, token)) },
     async team(token: string, id: string) { return parseManagedTeam((await request('teams.getAdmin', { id }, token)).team) },
     async teamLeaders(token:string,cursor?:string){return parseLeaderPage(await request('teams.leadersAdmin',cursor?{cursor}:{},token))},
     async mutateTeam(token:string,mutation:TeamMutation){const {action,...fields}=mutation;return parseTeamMutation(await request(action,fields,token),mutation)},
     async checkTeamDissolution(token:string,id:string,expectedVersion:number){const r=await request('teams.checkDissolutionAdmin',{id,expectedVersion},token);if(r.canDissolve!==true||r.version!==expectedVersion)throw new AdminApiError('INVALID_RESPONSE','解散条件返回异常，请重新读取球队。')},
-    async competitions(token: string, cursor?: string) { return parseCompetitionPage(await request('competitions.listAdmin', cursor ? { cursor } : {}, token), true) },
+    async competitions(token: string, cursor?: string, filters?: { keyword?:string; from?:string; to?:string }) { return parseCompetitionPage(await request('competitions.listAdmin', { ...filters, ...(cursor ? { cursor } : {}) }, token), true) },
     async createCompetition(token: string, requestId: string, form: CompetitionForm) { return parseCompetition((await request('competitions.create', { requestId, form }, token)).competition, true) },
     async updateCompetition(token: string, id: string, expectedVersion: number, form: CompetitionForm) { return parseCompetition((await request('competitions.update', { id, expectedVersion, form }, token)).competition, true) },
     async competitionSwitch(token: string, id: string, expectedVersion: number, kind: 'visibility' | 'registration', enabled: boolean) { return parseCompetition((await request(`competitions.${kind}`, { id, expectedVersion, enabled }, token)).competition, true) },

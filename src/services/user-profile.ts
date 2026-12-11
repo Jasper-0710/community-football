@@ -1,6 +1,6 @@
 import { callWechatCloudFunction } from './wechat-cloud'
 import {
-  avatarFormat, MAX_AVATAR_BYTES, parseUserProfileResponse, UserProfileError, validateNickname,
+  avatarFormat, MAX_AVATAR_BYTES, parseUserProfileResponse, UserProfileError, validateNickname, validatePhone,
   type AvatarUpload, type UserProfile,
 } from '@/domain/user'
 
@@ -24,9 +24,12 @@ export async function getOrCreateUserProfile(): Promise<UserProfile> {
   return parseUserProfileResponse(await callWechatCloudFunction<unknown>('userProfile', { action: 'getOrCreate' }))
 }
 
-export async function updateUserProfile(nickname: string, avatar?: AvatarUpload): Promise<UserProfile> {
+export async function updateUserProfile(nickname: string, avatar?: AvatarUpload, phone?: string): Promise<UserProfile> {
   requireWechat()
-  const data: Record<string, unknown> = { action: 'update', profile: { nickname: validateNickname(nickname) } }
+  const data: Record<string, unknown> = { action: 'update', profile: {
+    nickname: validateNickname(nickname),
+    ...(phone === undefined ? {} : { phone: validatePhone(phone) }),
+  } }
   if (avatar) data.avatar = { base64: avatar.base64, format: avatar.format }
   return parseUserProfileResponse(await callWechatCloudFunction<unknown>('userProfile', data))
 }

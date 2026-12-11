@@ -1,4 +1,5 @@
 'use strict'
+const {literalPattern}=require('./admin-list-filters')
 // Reference writers also increment teams.version in their transaction. That
 // document serializes new references against archival and leader changes.
 const REFERENCES=[['registrations',['teamId']],['matches',['homeTeamId','awayTeamId']],['matchEvents',['teamId']],['resultRevisions',['teamId','homeTeamId','awayTeamId']]]
@@ -11,7 +12,11 @@ function createReferenceChecker(db){return async id=>{
  return false
 }}
 function createAdminTeamStore(db){return {
- async list(cursor,limit){return (await db.collection('teams').where(cursor?{_id:db.command.gt(cursor)}:{}).orderBy('_id','asc').limit(limit).get()).data},
+ async list(cursor,limit,filters){return (await db.collection('teams').where({
+  ...(cursor?{_id:db.command.gt(cursor)}:{}),
+  ...(filters?.district?{district:filters.district}:{}),
+  ...(filters?.keyword?{name:literalPattern(db,filters.keyword)}:{}),
+ }).orderBy('_id','asc').limit(limit).get()).data},
  async read(id){return (await db.collection('teams').doc(id).get()).data},
  async user(id){return (await db.collection('users').doc(id).get()).data},
  async leaders(cursor,limit){return (await db.collection('users').where(cursor?{_id:db.command.gt(cursor)}:{}).orderBy('_id','asc').limit(limit).get()).data},

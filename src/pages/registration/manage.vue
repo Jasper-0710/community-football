@@ -54,7 +54,7 @@ function back(){uni.navigateBack({fail:()=>uni.reLaunch({url:'/pages/index/index
 function teamPage(){uni.navigateTo({url:'/pages/team/manage'})}
 function fillForm(){
  const r=record.value,t=preparation.value?.team
- Object.assign(form,r?r.form:{teamName:t?.name||'',district:t?.district||'',project:config.value?.projects.length===1?config.value.projects[0]:'',leaderName:'',contactPhone:t?.contactPhone||''})
+ Object.assign(form,r?r.form:{teamName:t?.name||'',district:t?.district||'',project:config.value?.projects.length===1?config.value.projects[0]:'',leaderName:t?.leaderName||'',contactPhone:t?.contactPhone||''})
  drafts.value=r?r.attachments.map(f=>({requestId:teamRequestId(),id:f.id,path:'',name:f.name,size:f.size,file:f,progress:100,error:'',existing:true})):[]
 }
 async function load(){

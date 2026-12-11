@@ -38,6 +38,8 @@
     "test:result-restore:browser": "node scripts/verify-result-restore.mjs",
     "test:content:browser": "node scripts/verify-content.mjs",
     "test:activities:browser": "node scripts/verify-activities.mjs",
+    "test:rewards:browser": "node scripts/verify-rewards.mjs",
+    "preview:rewards": "node scripts/verify-rewards.mjs --preview",
     "test:directory:browser": "node scripts/verify-directory.mjs",
     "test:settings:browser": "node scripts/verify-settings.mjs",
     "test:favorites:browser": "node scripts/verify-favorites.mjs",
@@ -70,6 +72,7 @@
     "@dcloudio/uni-mp-weixin": "3.0.0-5030420261029002",
     "@dcloudio/uni-mp-xhs": "3.0.0-5030420261029002",
     "@dcloudio/uni-quickapp-webview": "3.0.0-5030420261029002",
+    "qrcode-generator": "1.4.4",
     "vue": "3.4.21",
     "vue-i18n": "9.14.4"
   },

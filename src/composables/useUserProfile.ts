@@ -60,14 +60,14 @@ function login(): Promise<void> {
   return loginRequest
 }
 
-async function save(nickname: string, avatar?: AvatarUpload): Promise<boolean> {
+async function save(nickname: string, avatar?: AvatarUpload, phone?: string): Promise<boolean> {
   if (!profile.value || loading.value || saving.value) return false
   cancelAvatarRefresh()
   const request = ++requestGeneration
   saving.value = true
   error.value = ''
   try {
-    const result = await updateUserProfile(nickname, profile.value.avatarUploadEnabled ? avatar : undefined)
+    const result = await updateUserProfile(nickname, profile.value.avatarUploadEnabled ? avatar : undefined, phone)
     if (request !== requestGeneration) return false
     profile.value = result
     return true
@@ -97,6 +97,8 @@ function refreshAvatar(): Promise<boolean> {
       profile.value.avatarFileId = result.avatarFileId
       profile.value.avatarUrl = result.avatarUrl
       profile.value.avatarUploadEnabled = result.avatarUploadEnabled
+      profile.value.phone = result.phone
+      profile.value.activityVerifier = result.activityVerifier
       return Boolean(result.avatarUrl)
     })
     .catch(() => false)

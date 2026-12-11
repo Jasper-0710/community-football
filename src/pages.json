@@ -29,6 +29,34 @@
       }
     },
     {
+      "path": "pages/activity/mine",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "我的活动"
+      }
+    },
+    {
+      "path": "pages/profile/points",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "我的积分"
+      }
+    },
+    {
+      "path": "pages/profile/rewards",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "积分礼品"
+      }
+    },
+    {
+      "path": "pages/activity/check-in",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "活动签到"
+      }
+    },
+    {
       "path": "pages/match/detail",
       "style": {
         "navigationStyle": "custom",

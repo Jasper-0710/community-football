@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref, reactive } from 'vue'
+import { computed, onMounted, ref, reactive } from 'vue'
 import { competitionFormats, registrationLabels, competitionTime, formatLabel, type AdminCompetition, type CompetitionForm } from '../../src/domain/competition'
 import type { createAdminAuth } from './auth'
 const props = defineProps<{ auth: ReturnType<typeof createAdminAuth> }>()
 const records = ref<AdminCompetition[]>([]), cursor = ref<string | null>(null), busy = ref(false), error = ref(''), notice = ref('')
+const emptyFilters = () => ({ keyword: '', from: '', to: '' })
+const filters = reactive(emptyFilters()), applied = ref(emptyFilters())
+const isFiltered = computed(() => Object.values(applied.value).some(Boolean))
 const formOpen = ref(false), editing = ref<AdminCompetition | null>(null), requestId = ref('')
 const empty = () => ({ name: '', description: '', format: 'group_knockout' as CompetitionForm['format'], formatDescription: '', startDate: '', endDate: '', venue: '', registrationRequirements: '', registrationStartAt: '', registrationEndAt: '', configureRegistration: false, projectsText: '', teamLimitText: '', minPlayersText: '', maxPlayersText: '' })
 const form = reactive(empty())
@@ -24,10 +27,19 @@ async function fetchRecords(more = false) {
   if (busy.value) return
   busy.value = true; error.value = ''
   try {
-    const page = await props.auth.authorized((api, token) => api.competitions(token, more ? cursor.value || undefined : undefined))
+    const {keyword, from, to} = applied.value
+    const page = await props.auth.authorized((api, token) => api.competitions(token, more ? cursor.value || undefined : undefined,
+      {keyword: keyword || undefined, from: from || undefined, to: to || undefined}))
     records.value = more ? [...records.value, ...page.competitions] : page.competitions; cursor.value = page.nextCursor
   } catch (e) { records.value = []; cursor.value = null; error.value = explain(e) } finally { busy.value = false }
 }
+function applyFilters() {
+  if (busy.value) return
+  applied.value = { ...filters, keyword: filters.keyword.trim() }
+  records.value = []; cursor.value = null; notice.value = ''
+  void fetchRecords()
+}
+function clearFilters() { Object.assign(filters, emptyFilters()); applyFilters() }
 async function save() {
   if (busy.value) return
   busy.value = true; error.value = ''; notice.value = ''
@@ -97,8 +109,16 @@ onMounted(() => { void fetchRecords() })
         <div class="form-footer"><p class="muted">保存后，可在赛事卡片中调整展示与报名开关。</p><button type="submit" class="primary-button">{{ busy ? '正在保存…' : '保存赛事' }}</button></div>
       </fieldset>
     </form>
+    <form class="account-card admin-list-filters" @submit.prevent="applyFilters">
+      <fieldset :disabled="busy">
+        <div><label for="list-competition-name">赛事名称</label><input id="list-competition-name" v-model="filters.keyword" type="search" maxlength="80" placeholder="输入赛事名称关键词" /></div>
+        <div><label for="list-competition-from">举办区间起始日期</label><input id="list-competition-from" v-model="filters.from" type="date" min="2020-01-01" max="2100-12-31" /></div>
+        <div><label for="list-competition-to">举办区间结束日期</label><input id="list-competition-to" v-model="filters.to" type="date" min="2020-01-01" max="2100-12-31" /></div>
+        <div class="admin-filter-actions"><button type="submit" class="primary-button">筛选</button><button type="button" class="secondary-button" @click="clearFilters">清除</button></div>
+      </fieldset>
+    </form>
     <p v-if="busy && !records.length" class="account-card competition-empty" role="status">正在读取赛事…</p>
-    <div v-else-if="!records.length && !error" class="account-card competition-empty"><h2>还没有赛事</h2><p class="muted">点击“新建赛事”，填写资料后即可设置展示和报名。</p></div>
+    <div v-else-if="!records.length && !error" class="account-card competition-empty"><h2>{{ isFiltered ? '没有符合条件的赛事' : '还没有赛事' }}</h2><p v-if="!isFiltered" class="muted">点击“新建赛事”，填写资料后即可设置展示和报名。</p></div>
     <article v-for="record in records" :key="record.id" class="account-card competition-admin-card" :data-competition-id="record.id">
       <div class="card-heading"><div><div class="record-tags"><span class="status-badge neutral">{{ formatLabel(record.format) }}</span><span class="status-badge" :class="{ neutral: !record.displayEnabled }">{{ record.displayEnabled ? '小程序已展示' : '小程序已隐藏' }}</span></div><h2>{{ record.name }}</h2></div><button class="secondary-button" :disabled="busy" @click="edit(record)">编辑赛事</button></div>
       <dl class="competition-facts"><div><dt>赛事日期</dt><dd>{{ record.startDate }} — {{ record.endDate }}</dd></div><div><dt>比赛地点</dt><dd>{{ record.venue }}</dd></div></dl>

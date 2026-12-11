@@ -5,8 +5,10 @@ import type { NewsBlock } from '../../src/domain/content'
 import type { NewsImageCleanup } from '../../src/domain/news-image'
 import type { createAdminAuth } from './auth'
 import NewsImageInput from './NewsImageInput.vue'
+import ActivityRoster from './ActivityRoster.vue'
 const props = defineProps<{ auth: ReturnType<typeof createAdminAuth> }>()
 const rows = ref<ManagedActivity[]>([]), selected = ref<ManagedActivity | null>(null), editor = ref(false), busy = ref(false), error = ref(''), notice = ref(''), cursor = ref<string | null>(null), total = ref(0)
+const roster = ref<ManagedActivity | null>(null)
 const filters = reactive({ query:'',dateFrom:'',dateTo:'',status:'',display:'' }), applied = ref<ActivityFilters>({})
 const empty = (): ActivityForm => ({title:'',category:'',summary:'',organizer:'',contact:'',remark:'',coverUrl:'',coverImageId:null,groupUrl:'',groupImageId:null,registrationStartAt:null,registrationEndAt:null,startAt:'',endAt:'',location:'',body:[{type:'text',text:''}],status:'draft',displayEnabled:true,sortOrder:0})
 const form = reactive<ActivityForm>(empty()), timing = reactive({ start:'',end:'',registrationStart:'',registrationEnd:'' })
@@ -25,7 +27,7 @@ function changeImage(b:NewsBlock,value:{id:string|null;url:string}) { if(b.type=
 function resetMutation() { mutation=null;uncertain.value=false;locked.value=false }
 async function load(more=false) {
   if (busy.value || imagePending.value || uncertain.value || cleaning.value) return
-  const serial=++generation;busy.value=true;error.value='';editor.value=false;selected.value=null;resetMutation()
+  const serial=++generation;busy.value=true;error.value='';editor.value=false;selected.value=null;roster.value=null;resetMutation()
   if(!more){rows.value=[];cursor.value=null;total.value=0}
   try {
     const page=await props.auth.authorized((api,token)=>api.activities(token,applied.value,more?cursor.value||undefined:undefined))
@@ -54,7 +56,7 @@ async function open(id:string) {
 }
 function create() {
   if(busy.value||imagePending.value||cleaning.value)return
-  generation++;resetMutation();selected.value=null;creationRequest.value=newRequest();Object.assign(form,empty());Object.assign(timing,{start:'',end:'',registrationStart:'',registrationEnd:''});editor.value=true;error.value='';notice.value=''
+  generation++;resetMutation();selected.value=null;roster.value=null;creationRequest.value=newRequest();Object.assign(form,empty());Object.assign(timing,{start:'',end:'',registrationStart:'',registrationEnd:''});editor.value=true;error.value='';notice.value=''
 }
 function payload():ActivityForm {
   const out=Object.fromEntries(Object.keys(empty()).map(key=>[key,form[key as keyof ActivityForm]])) as unknown as ActivityForm
@@ -113,7 +115,7 @@ onUnmounted(()=>{generation++})
         <label>活动地点<input v-model="form.location" maxlength="200" :required="form.status==='published'" /></label><label>排序值<input v-model.number="form.sortOrder" aria-label="排序值" type="number" min="-9999" max="9999" step="1" required /><small class="muted">数值越大越靠前，同值按创建时间倒序。</small></label>
         <label>活动状态<select v-model="form.status" aria-label="活动状态"><option v-for="s in activityStatuses" :key="s" :value="s">{{activityStatusLabels[s]}}</option></select></label><label>客户端展示<select v-model="form.displayEnabled" aria-label="客户端展示"><option :value="true">展示</option><option :value="false">隐藏</option></select></label>
       </div><label>活动简介<textarea v-model="form.summary" rows="2" maxlength="200" /></label>
-      <p class="muted">只有“已发布＋展示”的活动对外可见；活动结束后仍可保留为回顾。报名时间仅展示说明，本阶段尚未开放线上报名。</p>
+      <p class="muted">只有“已发布＋展示”的活动对外可见。填写报名起止时间后，小程序可在时间范围内报名；留空则不开放线上报名。</p>
       <p class="muted section-guide">{{uploadNotice}}</p>
       <NewsImageInput :key="`${imageOwner}-cover`" scope="activity" :auth="auth" :article-id="imageOwner" label="封面" :url="form.coverUrl" :image-id="form.coverImageId" :enabled="uploadsEnabled" :disabled="busy||uncertain||locked" :required="form.status==='published'" @change="form.coverImageId=$event.id;form.coverUrl=$event.url" @pending="pending('cover',$event)" />
       <div class="card-heading"><h3>活动图文详情</h3><span class="muted">{{form.body.length}} / 30段</span></div>
@@ -122,13 +124,14 @@ onUnmounted(()=>{generation++})
         <template v-else><NewsImageInput scope="activity" :auth="auth" :article-id="imageOwner" label="活动正文" :url="b.url" :image-id="b.imageId" :enabled="uploadsEnabled" :disabled="busy||uncertain||locked" required @change="changeImage(b,$event)" @pending="pending(blockKey(b),$event)" /><label>图片说明<input v-model="b.caption" maxlength="100" /></label></template>
       </div>
       <div class="content-actions"><button type="button" class="secondary-button" :disabled="form.body.length>=30" @click="form.body.push({type:'text',text:''})">添加文字段落</button><button type="button" class="secondary-button" :disabled="form.body.length>=30" @click="form.body.push({type:'image',url:'',caption:'',imageId:null})">添加图片段落</button></div>
-      <details class="activity-private"><summary>内部资料（仅后台可见）</summary><p class="muted">群二维码暂仅后台保存和预览，后续接入有效报名用户的可见规则。</p><NewsImageInput :key="`${imageOwner}-group`" scope="activity" :auth="auth" :article-id="imageOwner" label="群二维码" :url="form.groupUrl" :image-id="form.groupImageId" :enabled="uploadsEnabled" :disabled="busy||uncertain||locked" @change="form.groupImageId=$event.id;form.groupUrl=$event.url" @pending="pending('group',$event)" /><label>内部备注<textarea v-model="form.remark" rows="3" maxlength="1000" /></label></details>
+      <details class="activity-private"><summary>非公开资料</summary><p class="muted">群二维码仅对有效报名用户和后台管理员显示。</p><NewsImageInput :key="`${imageOwner}-group`" scope="activity" :auth="auth" :article-id="imageOwner" label="群二维码" :url="form.groupUrl" :image-id="form.groupImageId" :enabled="uploadsEnabled" :disabled="busy||uncertain||locked" @change="form.groupImageId=$event.id;form.groupUrl=$event.url" @pending="pending('group',$event)" /><label>内部备注<textarea v-model="form.remark" rows="3" maxlength="1000" /></label></details>
       <p v-if="imagePending" class="muted" role="status">请等待图片完成上传，或取消未完成的选择后保存。</p><button type="submit" class="primary-button" :disabled="imagePending">{{busy?'正在保存…':'保存活动'}}</button></fieldset>
     </form>
+    <ActivityRoster v-else-if="roster" :key="roster.id" :auth="auth" :activity="roster" @close="roster=null" />
     <template v-else>
       <form class="account-card competition-form activity-filters" @submit.prevent="search"><fieldset :disabled="busy||cleaning"><div class="form-grid"><label>活动名称查询<input v-model="filters.query" maxlength="80" placeholder="输入活动名称" /></label><label>活动状态筛选<select v-model="filters.status"><option value="">全部状态</option><option v-for="s in activityStatuses" :key="s" :value="s">{{activityStatusLabels[s]}}</option></select></label><label>日期范围开始<input v-model="filters.dateFrom" type="date" /></label><label>日期范围结束<input v-model="filters.dateTo" type="date" :min="filters.dateFrom" /></label><label>展示状态筛选<select v-model="filters.display"><option value="">全部</option><option value="yes">展示</option><option value="no">隐藏</option></select></label></div><button type="submit" class="secondary-button">查询活动</button></fieldset></form>
       <p v-if="busy" role="status">正在读取活动…</p><p v-else class="muted">共{{total}}个活动，已显示{{rows.length}}个</p><p v-if="!busy&&!rows.length&&!error" class="account-card">暂无符合条件的活动，点击“新建活动”开始。</p>
-      <article v-for="a in rows" :key="a.id" class="account-card content-row activity-admin-row"><div><div class="record-tags"><span class="status-badge">{{activityStatusLabels[a.status]}}</span><span class="status-badge neutral">{{a.displayEnabled?'展示':'隐藏'}}</span><span v-if="a.category" class="status-badge neutral">{{a.category}}</span></div><h2>{{a.title}}</h2><p class="muted">{{activityDate(a.startAt)}} 至 {{activityDate(a.endAt)}} · {{a.location||'地点待补充'}}</p><p class="muted">{{a.summary}}</p><small>排序值 {{a.sortOrder}} · 更新于 {{activityDate(a.updatedAt)}}</small></div><button class="secondary-button" :disabled="busy||cleaning" @click="open(a.id)">编辑活动</button></article>
+      <article v-for="a in rows" :key="a.id" class="account-card content-row activity-admin-row"><div><div class="record-tags"><span class="status-badge">{{activityStatusLabels[a.status]}}</span><span class="status-badge neutral">{{a.displayEnabled?'展示':'隐藏'}}</span><span v-if="a.category" class="status-badge neutral">{{a.category}}</span></div><h2>{{a.title}}</h2><p class="muted">{{activityDate(a.startAt)}} 至 {{activityDate(a.endAt)}} · {{a.location||'地点待补充'}}</p><p class="muted">{{a.summary}}</p><small>排序值 {{a.sortOrder}} · 更新于 {{activityDate(a.updatedAt)}}</small></div><div class="content-actions"><button class="secondary-button" :disabled="busy||cleaning" @click="roster=a">报名名单</button><button class="secondary-button" :disabled="busy||cleaning" @click="open(a.id)">编辑活动</button></div></article>
       <button v-if="cursor" class="secondary-button" :disabled="busy||cleaning" @click="load(true)">加载更多活动</button>
       <details class="account-card activity-maintenance"><summary>活动图片存储维护</summary><p class="muted">保留所有活动引用的封面、正文和群二维码，包括草稿与归档活动。仅清理过期未引用图片及上传临时分片，每批20条。</p><div class="content-actions"><button class="secondary-button" :disabled="cleaning||busy" @click="cleanupCursor=undefined;clean()">检查待清理活动图片</button><button v-if="cleanup?.dryRun&&cleanup.eligibleObjects" class="secondary-button" :disabled="cleaning||busy" @click="clean(false)">清理本批活动图片</button><button v-if="cleanup?.nextCursor" class="secondary-button" :disabled="cleaning||busy" @click="clean(true,true)">检查下一批活动图片</button></div><p v-if="cleaning" role="status">正在检查图片…</p><p v-if="cleanupError" class="notice" role="alert">{{cleanupError}}</p><p v-if="cleanup" role="status">检查{{cleanup.scanned}}张，保留{{cleanup.protectedImages}}张引用图片，可清理{{cleanup.eligibleObjects}}个对象，已清理{{cleanup.removedObjects}}个，暂缓{{cleanup.deferredImages}}张。</p></details>
     </template>

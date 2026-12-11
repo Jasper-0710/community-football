@@ -5,17 +5,18 @@ import AppShell from '@/components/AppShell.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import TeamBadgeEditor from '@/components/TeamBadgeEditor.vue'
 import { useUserProfile } from '@/composables/useUserProfile'
-import { teamDistricts,playerPositions,positionLabel,teamRequestId,type ManagedTeam,type TeamPlayer,type PlayerPosition } from '@/domain/team'
+import { teamDistricts,playerPositions,positionLabel,teamRequestId,type OwnedTeam,type TeamPlayer,type PlayerPosition } from '@/domain/team'
 import {getMyTeam,createMyTeam,updateMyTeam,saveTeamPlayer,removeTeamPlayer,checkTeamDissolution,dissolveMyTeam} from '@/services/teams'
 const {profile,supported,loading:profileLoading,error:profileError,login}=useUserProfile()
-const team=ref<ManagedTeam|null>(null),ready=ref(false),loading=ref(false),saving=ref(false),error=ref(''),notice=ref('')
+const team=ref<OwnedTeam|null>(null),ready=ref(false),loading=ref(false),saving=ref(false),error=ref(''),notice=ref('')
 const editingTeam=ref(false),editingPlayer=ref(false),playerId=ref(''),createRequest=ref(''),writeUncertain=ref(false)
 const badgeLocked=ref(false),badgeFailed=ref(false)
 const working=computed(()=>saving.value||badgeLocked.value)
 const dissolving=ref(false),confirmName=ref('')
 const playerValidationAttempted=ref(false)
 let generation=0,visible=true
-const form=reactive({name:'',district:'',description:'',contactPhone:''})
+const emptyTeamForm=()=>({name:'',district:'',description:'',contactPhone:'',leaderName:''})
+const form=reactive(emptyTeamForm())
 const player=reactive({name:'',number:'',position:'' as PlayerPosition|''})
 const districtIndex=computed(()=>Math.max(0,teamDistricts.indexOf(form.district)))
 const positionIndex=computed(()=>Math.max(0,playerPositions.findIndex(p=>p.value===player.position)))
@@ -53,7 +54,7 @@ function clearPrivateState(){
  generation++;loading.value=false;saving.value=false;team.value=null;ready.value=false;error.value='';notice.value=''
  editingTeam.value=false;editingPlayer.value=false;playerId.value='';createRequest.value='';writeUncertain.value=false
  badgeLocked.value=false;badgeFailed.value=false;dissolving.value=false;confirmName.value='';playerValidationAttempted.value=false
- Object.assign(form,{name:'',district:'',description:'',contactPhone:''});Object.assign(player,{name:'',number:'',position:''})
+ Object.assign(form,emptyTeamForm());Object.assign(player,{name:'',number:'',position:''})
 }
 watch(()=>profile.value?.id,id=>{clearPrivateState();if(id&&visible)void load()},{flush:'sync'})
 onShow(()=>{visible=true;if(profile.value&&!editingTeam.value&&!editingPlayer.value&&!dissolving.value&&!working.value)void load()})
@@ -63,7 +64,7 @@ function profilePage(){uni.reLaunch({url:'/pages/index/index?tab=profile'})}
 function startTeam(){
  if(working.value||writeUncertain.value||dissolving.value)return
  if(!profile.value?.nickname.trim()){notice.value='请先在个人中心填写昵称，再创建球队。';return}
- Object.assign(form,team.value?{name:team.value.name,district:team.value.district,description:team.value.description,contactPhone:team.value.contactPhone}:{name:'',district:'',description:'',contactPhone:''})
+ Object.assign(form,team.value?{name:team.value.name,district:team.value.district,description:team.value.description,contactPhone:team.value.contactPhone,leaderName:team.value.leaderName}:emptyTeamForm())
  if(!team.value)createRequest.value=teamRequestId()
  editingTeam.value=true;editingPlayer.value=false;playerValidationAttempted.value=false;error.value='';notice.value=''
 }
@@ -123,6 +124,7 @@ async function dissolve(){
  <view v-if="!team&&!editingTeam" class="panel team-create-card"><view class="team-default-crest"><AppIcon name="ball" :size="36" tone="green"/></view><text class="h2">从一支球队开始</text><text class="muted">填写球队资料，成为领队，邀请你的队友一起上场。</text><view class="team-start-steps"><text>01 填写球队资料</text><text>02 添加球员名单</text><text>03 准备赛事报名</text></view><button v-if="profile.nickname" class="ui-button primary-button" @click="startTeam">创建我的球队</button><button v-else class="ui-button primary-button" @click="profilePage">先完善个人昵称</button><text class="small-text muted">每人管理一支球队，创建后可继续修改资料。</text></view>
  <view v-if="team&&!editingTeam" class="panel owned-team-card">
   <view class="owned-team-heading"><view class="team-default-crest"><image v-if="team.badgeUrl&&!badgeFailed" :src="team.badgeUrl" mode="aspectFit" aria-label="球队队徽" @error="badgeFailed=true"/><text v-else>{{ team.name.slice(0,1) }}</text></view><view class="owned-team-copy"><text class="team-district-tag">{{ team.district }} · 我的球队</text><text class="team-title">{{ team.name }}</text><text class="muted">你是球队领队 · {{ team.playerCount }} 名球员</text></view></view>
+  <view class="team-contact"><text class="fact-label">领队真实姓名</text><text>{{ team.leaderName || '未填写' }}</text></view>
   <view class="team-contact"><text class="fact-label">领队联系电话</text><text>{{ team.contactPhone }}</text></view><view class="team-introduction"><text class="h3">球队介绍</text><text>{{ team.description||'暂未填写球队介绍，可在编辑资料中补充。' }}</text></view>
   <view class="team-card-footer"><text class="muted small-text">{{ team.hasBadge?'已保存球队队徽，可在下方更换。':'当前使用默认队徽，可在下方设置。' }}</text><button class="ui-button outline-button" :disabled="working||writeUncertain||dissolving" @click="startTeam">编辑球队资料</button></view>
  </view>
@@ -134,7 +136,7 @@ async function dissolve(){
    <text class="team-field-label">所属区 *</text><picker :range="teamDistricts" :value="districtIndex" :disabled="working" @change="form.district=teamDistricts[Number($event.detail.value)]"><view class="team-picker-input" :class="{placeholder:!form.district}" role="button" aria-label="选择球队所属区"><text>{{ form.district||'请选择上海所属区' }}</text><AppIcon name="down" :size="18"/></view></picker>
    <label class="team-field-label" for="team-description">球队介绍 <text class="muted">选填</text></label><textarea id="team-description" class="team-textarea" v-model="form.description" :disabled="working" maxlength="500" placeholder="介绍球队故事、特点或训练安排" aria-label="球队介绍"/><text class="team-field-count">{{ Array.from(form.description).length }}/500</text>
   </view>
-  <view class="team-form-section"><text class="h3">领队联系方式</text><text class="team-form-description">供赛事管理员联系，仅本人和授权管理员可查看。</text><label class="team-field-label" for="team-phone">联系电话 *</label><input id="team-phone" class="team-input" v-model="form.contactPhone" :disabled="working" type="text" maxlength="30" placeholder="手机号或含区号的联系电话" aria-label="领队联系电话"/></view>
+  <view class="team-form-section"><text class="h3">领队资料</text><text class="team-form-description">姓名用于填写赛事报名，不在公开球队主页展示。</text><label class="team-field-label" for="team-leader-name">真实姓名（选填）</label><input id="team-leader-name" class="team-input" v-model="form.leaderName" :disabled="working" type="text" maxlength="30" placeholder="请输入领队真实姓名" aria-label="领队真实姓名"/><label class="team-field-label" for="team-phone">联系电话 *</label><input id="team-phone" class="team-input" v-model="form.contactPhone" :disabled="working" type="text" maxlength="30" placeholder="手机号或含区号的联系电话" aria-label="领队联系电话"/></view>
   <view class="info-note"><text>球队创建后，可在“球队队徽”中选择图片并保存。{{ isNew?'创建成功后，你将自动成为球队领队。':'' }}</text></view>
   <text v-if="error" class="team-message error team-inline-message" role="alert">{{ error }}</text>
   <button class="ui-button primary-button team-save-button" :disabled="working||writeUncertain" :loading="saving" @click="saveTeam">{{ saving?'正在保存…':isNew?'创建球队并成为领队':'保存球队资料' }}</button>

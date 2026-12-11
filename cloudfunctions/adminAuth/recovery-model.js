@@ -1,7 +1,11 @@
 'use strict'
-const { createHash } = require('node:crypto')
+const { createHash, randomBytes } = require('node:crypto')
+const { validRow: validActivityRegistration, active: activeActivityRegistration } = require('./activity-registration-model')
 const { calculateStandings, validateRules } = require('./standings-engine')
-const COLLECTIONS = ['users', 'leaderTeamBindings', 'teams', 'players', 'competitions', 'registrations', 'registrationFiles', 'matches', 'resultRevisions', 'newsArticles', 'newsImages', 'teamBadges', 'platformSettings', 'matchLiveEntries', 'matchLiveImages', 'evaluationConfigs', 'playerRatings', 'playerComments', 'playerAwards', 'platformImages', 'activities', 'activityImages']
+const points = require('./points-model')
+const rewards = require('./rewards-model')
+const REWARD_COLLECTIONS = [rewards.REWARDS, rewards.ORDERS, rewards.COUNTS]
+const COLLECTIONS = ['users', 'leaderTeamBindings', 'teams', 'players', 'competitions', 'registrations', 'registrationFiles', 'matches', 'resultRevisions', 'newsArticles', 'newsImages', 'teamBadges', 'platformSettings', 'matchLiveEntries', 'matchLiveImages', 'evaluationConfigs', 'playerRatings', 'playerComments', 'playerAwards', 'platformImages', 'activities', 'activityImages', 'activityRegistrations', points.ACCOUNTS, points.LEDGER, ...REWARD_COLLECTIONS]
 // More small activity images fit within the existing total byte and mutation bounds.
 const MAX_RECORDS = 2000, MAX_BYTES = 2 * 1024 * 1024, MAX_CHANGES = 80, CHUNK_BYTES = 32768, MAX_ASSETS = 64, MAX_ASSET_BYTES = 32 * 1024 * 1024
 class RecoveryError extends Error { constructor(code, message) { super(message); this.code = code } }
@@ -17,6 +21,9 @@ function validateData(data) {
   if (data && !Array.isArray(data) && !Object.hasOwn(data, 'platformImages')) data = {...data,platformImages:[]}
   // Only the known pre-activities schema may omit BOTH new collections.
   if (data && !Array.isArray(data) && !Object.hasOwn(data,'activities') && !Object.hasOwn(data,'activityImages')) data = {...data,activities:[],activityImages:[]}
+  if (data && !Array.isArray(data) && !Object.hasOwn(data,'activityRegistrations')) data = {...data,activityRegistrations:[]}
+  if (data && !Array.isArray(data) && !Object.hasOwn(data, points.ACCOUNTS) && !Object.hasOwn(data, points.LEDGER)) data = { ...data, [points.ACCOUNTS]: [], [points.LEDGER]: [] }
+  if (data && !Array.isArray(data) && REWARD_COLLECTIONS.every(name => !Object.hasOwn(data,name))) data = { ...data, ...Object.fromEntries(REWARD_COLLECTIONS.map(name => [name,[]])) }
   if (!data || Array.isArray(data) || Object.keys(data).length !== COLLECTIONS.length || COLLECTIONS.some(name => !Array.isArray(data[name]))) fail('INVALID_BACKUP', '备份集合范围或格式不完整。')
   let count = 0
   const maps = Object.fromEntries(COLLECTIONS.map(name => [name, new Map(data[name].map(row => [row?._id, row]))]))
@@ -56,6 +63,55 @@ function validateData(data) {
     const ids=require('./activity-images').model.imageIds(row)
     for(const id of ids){const file=link('activityImages',id,'活动图片');if(!file||file.activityId!==row._id||file.status!=='ready'||!file.referenced)fail('INVALID_BACKUP','备份活动图片归属或引用无效。')}
   }
+  for (const row of data.activityRegistrations) {
+    if (!validActivityRegistration(row)) fail('INVALID_BACKUP', '备份活动报名或签到记录格式无效。')
+    link('activities', row.activityId, '报名活动')
+    link('users', row.userId, '活动报名用户')
+    link('users', row.checkedInBy, '签到核验员')
+  }
+  const ledgerByUser = new Map()
+  for (const row of data[points.LEDGER]) {
+    if (!points.validEntry(row)) fail('INVALID_BACKUP', '备份积分流水格式无效。')
+    link(points.ACCOUNTS, row.userId, '积分账户')
+    if (row.registrationId !== null) {
+      const registration = link('activityRegistrations', row.registrationId, '积分关联报名')
+      if (registration.userId !== row.userId || registration.activityId !== row.activityId) fail('INVALID_BACKUP', '备份积分与活动报名归属不一致。')
+    }
+    if (!ledgerByUser.has(row.userId)) ledgerByUser.set(row.userId, [])
+    ledgerByUser.get(row.userId).push(row)
+  }
+  for (const row of data[points.ACCOUNTS]) {
+    if (!points.validAccount(row)) fail('INVALID_BACKUP', '备份积分账户格式无效。')
+    const user = link('users', row._id, '积分用户')
+    if (typeof user.appId !== 'string' || !user.appId || typeof user.openId !== 'string' || !user.openId || points.hash(`${user.appId}:${user.openId}`) !== row._id) fail('INVALID_BACKUP', '备份积分用户归属无效。')
+    const entries = ledgerByUser.get(row._id) || []
+    let balance = 0
+    for (const [index, entry] of entries.sort((a, b) => a.sequence - b.sequence).entries()) {
+      balance += entry.delta
+      if (entry.sequence !== index + 1 || entry.balance !== balance || !points.count(balance)) fail('INVALID_BACKUP', '备份积分流水不连续或余额不一致。')
+    }
+    if (row.sequence !== entries.length || row.balance !== balance) fail('INVALID_BACKUP', '备份积分账户与流水不一致。')
+  }
+  const expectedCounts = new Map(), usedEntries = new Set()
+  for (const row of data[rewards.REWARDS]) if (!rewards.validReward(row)) fail('INVALID_BACKUP','备份积分项目或库存格式无效。')
+  for (const order of data[rewards.ORDERS]) {
+    if (!rewards.validOrder(order)) fail('INVALID_BACKUP','备份积分订单格式无效。')
+    const reward = link(rewards.REWARDS,order.rewardId,'积分项目')
+    if (reward.kind !== order.kind || reward.version < order.rewardVersion || order.prizeId && reward.prizes?.[order.prizeId-1]?.name !== order.prizeName) fail('INVALID_BACKUP','备份积分订单与奖项不匹配。')
+    const matchEntry = (id,kind,delta) => {
+      const row = link(points.LEDGER,id,'订单积分流水')
+      if (usedEntries.has(id) || row.userId !== order.userId || row.orderId !== order._id || row.kind !== kind || row.delta !== delta) fail('INVALID_BACKUP','备份积分订单与流水不匹配。')
+      usedEntries.add(id)
+    }
+    matchEntry(order.debitId,order.kind === 'draw' ? 'rewardDraw' : 'rewardExchange',-order.cost)
+    if (order.refundId) matchEntry(order.refundId,'rewardRefund',order.cost)
+    if (order.kind === 'draw') {
+      const id = rewards.countId(order.userId,order.rewardId)
+      expectedCounts.set(id,(expectedCounts.get(id) ?? 0)+1)
+    }
+  }
+  if (data[points.LEDGER].some(row => row.orderId && !usedEntries.has(row._id)) || data[rewards.COUNTS].length !== expectedCounts.size
+    || data[rewards.COUNTS].some(row => !rewards.validCount(row) || row.used !== expectedCounts.get(row._id))) fail('INVALID_BACKUP','备份订单流水或抽奖次数不一致。')
   for (const row of data.matchLiveEntries) { link('matches', row.matchId, '直播比赛'); for (const image of row.images || []) link('matchLiveImages', image.id || image.imageId, '直播图片') }
   for (const name of ['evaluationConfigs', 'playerRatings', 'playerComments', 'playerAwards']) for (const row of data[name]) { link('competitions', row.competitionId, '评价赛事'); if (name !== 'evaluationConfigs') link('matches', row.matchId, '评价比赛') }
   // Rankings are computed from facts, never imported as a separate stale table.
@@ -73,6 +129,8 @@ function assetIds(data) {
 }
 function materialize(target, current) {
   const result = normalize(JSON.parse(JSON.stringify(target)))
+  const targetOrders = new Map(result[rewards.ORDERS].map(row => [row._id,row]))
+  if ((current[rewards.ORDERS] || []).some(row => row.status === 'redeemed' && canonical(row) !== canonical(targetOrders.get(row._id)))) fail('INVALID_BACKUP','该恢复会覆盖已核销的奖品订单，请保留履约记录后再恢复。')
   for (const name of COLLECTIONS) {
     const previous = new Map(current[name].map(r => [r._id, r]))
     for (const row of result[name]) {
@@ -80,7 +138,8 @@ function materialize(target, current) {
       if (canonical(row) === canonical(before)) continue
       for (const field of ['version', 'scheduleMutationVersion']) if (Number.isSafeInteger(row[field]) || Number.isSafeInteger(before?.[field])) row[field] = Math.max(row[field] || 0, before?.[field] || 0) + 1
       if (name === 'users' && row.favorites) { row.favorites.version = Math.max(row.favorites.version || 0, before?.favorites?.version || 0) + 1; row.favorites.requests = [] }
-      for (const key of ['lastRequestId','lastFingerprint','lastBadgeRequest','lastOwnerRequest','lastReviewRequest','lastAdminRequest','lastExpectedVersion','requests']) delete row[key]
+      if (name === 'activityRegistrations' && activeActivityRegistration(row)) row.codeNonce = randomBytes(24).toString('hex')
+      for (const key of ['lastRequestId','lastFingerprint','lastBadgeRequest','lastOwnerRequest','lastReviewRequest','lastAdminRequest','lastExpectedVersion','lastRewardRequest','requests']) delete row[key]
     }
   }
   return result
@@ -99,4 +158,4 @@ function changes(current, target) {
   }
   return { operations, summary, totalChanges: operations.length }
 }
-module.exports = { COLLECTIONS, MAX_RECORDS, MAX_BYTES, MAX_CHANGES, CHUNK_BYTES, MAX_ASSETS, MAX_ASSET_BYTES, RecoveryError, fail, canonical, digest, backupKey, planKey, normalize, validateData, assetIds, materialize, changes }
+module.exports = { COLLECTIONS, REWARD_COLLECTIONS, MAX_RECORDS, MAX_BYTES, MAX_CHANGES, CHUNK_BYTES, MAX_ASSETS, MAX_ASSET_BYTES, RecoveryError, fail, canonical, digest, backupKey, planKey, normalize, validateData, assetIds, materialize, changes }

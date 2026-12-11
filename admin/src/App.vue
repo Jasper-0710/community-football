@@ -10,6 +10,8 @@ import MatchLive from './MatchLive.vue'
 import Standings from './Standings.vue'
 import News from './News.vue'
 import Activities from './Activities.vue'
+import Users from './Users.vue'
+import Rewards from './Rewards.vue'
 import Overview from './Overview.vue'
 import GlobalSearch from './GlobalSearch.vue'
 import PlatformSettings from './PlatformSettings.vue'
@@ -26,7 +28,7 @@ const api = createAdminApi(apiUrl)
 const auth = createAdminAuth(api, storage)
 const { status, account, message, busy } = auth
 const username = ref(''), password = ref(''), showPassword = ref(false)
-const activeView = ref<'account' | 'competitions' | 'teams' | 'registrations' | 'matches' | 'standings' | 'news' | 'overview' | 'search'|'settings'|'live'|'evaluations'|'backups'|'activities'>('account')
+const activeView = ref<'account' | 'competitions' | 'teams' | 'registrations' | 'matches' | 'standings' | 'news' | 'overview' | 'search'|'settings'|'live'|'evaluations'|'backups'|'activities'|'users'|'rewards'>('account')
 const target = ref<SearchItem | null>(null)
 function openSearch(item: SearchItem) { target.value = item; activeView.value = item.kind === 'news' ? 'news' : item.kind === 'match' ? 'standings' : 'teams' }
 function navigateContent(view: 'teams' | 'matches' | 'news', id?: string) { target.value = id ? { kind: 'news', id, title: '', detail: '', rank: 0 } : null; activeView.value = view }
@@ -90,6 +92,8 @@ onUnmounted(() => { clearInterval(interval); document.removeEventListener('visib
         <button class="sidebar-link" :class="{ 'sidebar-active': activeView === 'competitions' }" :aria-current="activeView === 'competitions' ? 'page' : undefined" @click="target = null; activeView = 'competitions'">赛事管理</button>
         <button class="sidebar-link" :class="{ 'sidebar-active': activeView === 'teams' }" :aria-current="activeView === 'teams' ? 'page' : undefined" @click="target = null; activeView = 'teams'">球队档案</button>
         <button class="sidebar-link" :class="{ 'sidebar-active': activeView === 'activities' }" :aria-current="activeView === 'activities' ? 'page' : undefined" @click="target = null; activeView = 'activities'">活动管理</button>
+        <button class="sidebar-link" :class="{ 'sidebar-active': activeView === 'users' }" :aria-current="activeView === 'users' ? 'page' : undefined" @click="target = null; activeView = 'users'">用户与核验员</button>
+        <button class="sidebar-link" :class="{ 'sidebar-active': activeView === 'rewards' }" :aria-current="activeView === 'rewards' ? 'page' : undefined" @click="target = null; activeView = 'rewards'">积分奖品</button>
         <button class="sidebar-link" :class="{ 'sidebar-active': activeView === 'registrations' }" :aria-current="activeView === 'registrations' ? 'page' : undefined" @click="target = null; activeView = 'registrations'">报名审核</button>
         <button class="sidebar-link" :class="{ 'sidebar-active': activeView === 'matches' }" :aria-current="activeView === 'matches' ? 'page' : undefined" @click="target = null; activeView = 'matches'">赛程与对阵</button>
         <button class="sidebar-link" :class="{ 'sidebar-active': activeView === 'standings' }" :aria-current="activeView === 'standings' ? 'page' : undefined" @click="target = null; activeView = 'standings'">榜单与晋级</button>
@@ -102,6 +106,8 @@ onUnmounted(() => { clearInterval(interval); document.removeEventListener('visib
         <nav class="content-workspace-nav" aria-label="内容与检索"><button class="secondary-button" :aria-pressed="activeView === 'overview'" @click="target = null; activeView = 'overview'">运营概览</button><button class="secondary-button" :aria-pressed="activeView === 'news'" @click="target = null; activeView = 'news'">新闻与公告</button><button class="secondary-button" :aria-pressed="activeView === 'search'" @click="target = null; activeView = 'search'">全局搜索</button></nav>
         <Competitions v-if="activeView === 'competitions'" :auth="auth" />
         <Activities v-else-if="activeView === 'activities'" :auth="auth" />
+        <Users v-else-if="activeView === 'users'" :auth="auth" />
+        <Rewards v-else-if="activeView === 'rewards'" :auth="auth" />
         <Teams v-else-if="activeView === 'teams'" :auth="auth" :initial-id="target?.teamId" />
         <Registrations v-else-if="activeView === 'registrations'" :auth="auth" />
         <Matches v-else-if="activeView === 'matches'" :auth="auth" />
