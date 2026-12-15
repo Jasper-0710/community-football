@@ -34,7 +34,18 @@ async function candidate(tx,id){
  return {user,binding}
 }
 function createAdminTeamService({store,storage,authorize,now=()=>new Date().toISOString(),logger=console}){
- async function view(team,leader){return {...summary(team),...await badgeView(team,storage),leaderNickname:team.status==='dissolved'?team.leaderNicknameSnapshot||'':leader?.nickname||'',players:team.roster.map(M.publicPlayer).sort((a,b)=>a.number-b.number)}}
+ async function view(team,leader){
+  const profiles=await store.transaction(async tx=>{
+   const rows=[]
+   for(const item of team.roster){
+    const p=await tx.get('players',item.id),saved=p&&p.teamId===team._id&&p.status!=='removed'?p:null
+    rows.push({...M.publicPlayer(item),gender:saved?.gender||'unspecified',birthDate:saved?.birthDate||'',idNumber:saved?.idNumber||'',_photoFileId:saved?.photoFileId||''})
+   }
+   return rows
+  })
+  const players=await Promise.all(profiles.map(async p=>{const {_photoFileId,...profile}=p;return {...profile,photoUrl:_photoFileId&&storage?.link?await storage.link(_photoFileId):''}}))
+  return {...summary(team),...await badgeView(team,storage),leaderNickname:team.status==='dissolved'?team.leaderNicknameSnapshot||'':leader?.nickname||'',players:players.sort((a,b)=>a.number-b.number)}
+ }
  return async event=>{try{
   const auth=await authorize(event?.token);if(!auth.ok)return auth
   const action=event?.action;if(!Object.hasOwn(actions,action))M.fail('INVALID_ARGUMENT','不支持的球队档案请求。')

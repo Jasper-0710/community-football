@@ -805,6 +805,9 @@ input { font: inherit; min-width: 0; }
 .team-roster-empty { padding:28px 12px; display:flex; flex-direction:column; gap:14px; align-items:center; text-align:center; }
 .managed-player-row { display:flex; align-items:center; gap:16px; padding:18px 0; border-bottom:1px solid #e1e8db; }
 .managed-player-row:last-child { border-bottom:0; }
+.managed-player-avatar { width:52px; height:56px; flex:none; display:grid; place-items:center; overflow:hidden; border-radius:10px 10px 16px 16px; background:#edf3e6; }
+.managed-player-avatar image { width:100%; height:100%; }
+.managed-player-avatar .managed-player-number { width:100%; height:100%; box-sizing:border-box; border:0; border-radius:inherit; }
 .managed-player-number { display:flex; align-items:center; justify-content:center; width:48px; height:52px; flex:none; font-size:22px; font-weight:700; border-radius:10px 10px 16px 16px; color:#2e6943; background:#edf3e6; border:1px solid #d6e2cb; }
 .managed-player-copy { min-width:0; flex:1; overflow-wrap:anywhere; }
 .managed-player-copy .muted { display:block; font-size:14px; margin-top:4px; }
@@ -849,10 +852,24 @@ input { font: inherit; min-width: 0; }
 @media(max-width:480px){ .team-dissolve-panel { padding:20px 16px; } .team-dissolve-confirm { padding:16px; } }
 
 /* Registration: legible sections and touch targets on small phones. */
+.player-photo-editor { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin:10px 0 20px; }
+.player-photo-preview,.player-photo-placeholder { display:block; width:90px; height:114px; flex:none; border-radius:10px; background:#edf3e6; object-fit:cover; }
+.player-photo-placeholder { display:flex; align-items:center; justify-content:center; color:#637568; font-size:14px; }
 .registration-page { max-width:880px; font-size:16px; }
 .registration-page .muted,.registration-page .section-subtitle,.registration-page .fact-label { font-size:14px; line-height:1.65; }
 .registration-heading { display:flex; flex-direction:column; gap:10px; margin:14px 0 24px; }
 .registration-page .panel { padding:24px; margin-bottom:20px; }
+.registration-player-select .section-heading { align-items:flex-start; gap:12px; flex-wrap:wrap; }
+.player-selection-tools { display:flex; gap:8px; flex:none; }
+.player-selection-tools .text-button { min-height:40px; padding:6px 10px; }
+.registration-player-option { display:flex; align-items:center; gap:12px; padding:14px 10px; border-bottom:1px solid #e5eae4; border-radius:10px; }
+.registration-player-option:last-of-type { border-bottom:0; }
+.registration-player-option.selected { background:#f0f6ef; }
+.registration-player-option checkbox { flex:none; transform:scale(.9); }
+.registration-player-photo { display:block; width:48px; height:58px; flex:none; object-fit:cover; border-radius:8px; background:#edf3e6; }
+.registration-player-photo-empty { display:grid; place-items:center; color:#2e6943; font-size:20px; font-weight:700; }
+.registration-player-copy { min-width:0; display:flex; flex-direction:column; gap:4px; }
+.registration-player-copy .h3 { margin:0; }
 .registration-empty { display:flex; flex-direction:column; align-items:center; text-align:center; gap:18px; padding:40px 24px!important; }
 .registration-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:0 0 22px; border:1px solid #dce5de; border-radius:14px; overflow:hidden; background:#fff; }
 .registration-steps>view { display:flex; flex-direction:column; align-items:center; gap:7px; padding:15px 6px; font-size:14px; color:#66736a; }
@@ -901,7 +918,7 @@ input { font: inherit; min-width: 0; }
 .registration-list-card .outline-button { width:100%; margin-top:4px; }
 .registration-team-label { color:#334c3e; line-height:1.65; }
 .danger-text { color:#963a29; }
-@media(max-width:480px){ .registration-page .panel { padding:20px 16px; }.registration-heading .page-title { font-size:27px; }.registration-facts,.registration-rule-grid { grid-template-columns:1fr; gap:16px; }.registration-summary>.section-heading { align-items:flex-start; flex-wrap:wrap; }.registration-file { gap:8px; }.file-symbol { width:42px; height:44px; }.registration-page .info-section-heading { gap:10px; }.registration-page .section-heading>.text-button { padding-inline:2px; }.registration-footer>view { flex-direction:column; }}
+@media(max-width:480px){ .registration-page .panel { padding:20px 16px; }.registration-heading .page-title { font-size:27px; }.registration-facts,.registration-rule-grid { grid-template-columns:1fr; gap:16px; }.registration-summary>.section-heading { align-items:flex-start; flex-wrap:wrap; }.registration-file { gap:8px; }.file-symbol { width:42px; height:44px; }.registration-page .info-section-heading { gap:10px; }.registration-page .section-heading>.text-button { padding-inline:2px; }.registration-footer>view { flex-direction:column; }.registration-player-option { gap:8px; padding-inline:4px; }.registration-player-photo { width:42px; height:52px; }.player-selection-tools { width:100%; }.player-selection-tools .text-button { flex:1; }}
 
 .schedule-live-toolbar { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(240px,.65fr); align-items:end; gap:18px; padding:20px; margin-bottom:18px; border:1px solid #d8e4d4; border-radius:14px; background:linear-gradient(135deg,#f5f9f3 0%,#eef5eb 100%); }
 .schedule-filter-field { min-width:0; display:flex; flex-direction:column; gap:8px; }

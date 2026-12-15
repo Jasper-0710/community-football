@@ -69,6 +69,19 @@ async function file(f:RegistrationFile){
  try{const link=await props.auth.authorized((api,token)=>api.registrationFile(token,detail.value!.id,f.id));if(!tab)throw new Error('浏览器拦截了下载窗口，请允许本页面打开新窗口后重试。');tab.location.replace(link.url)}
  catch(e){tab?.close();error.value=explain(e)}finally{busy.value=false}
 }
+async function printCertificates(){
+ if(!detail.value||busy.value||uncertain.value)return
+ const id=detail.value.id;busy.value=true;error.value=''
+ try{
+  const fresh=await props.auth.authorized((api,token)=>api.registration(token,id))
+  detail.value=fresh
+  if(fresh.status!=='approved'||!fresh.players.length)throw new Error('仅已通过且包含参赛名单的报名可以打印参赛证。')
+  await nextTick()
+  await Promise.all(Array.from(document.querySelectorAll<HTMLImageElement>('.certificate-print-area img')).map(image=>image.decode()))
+  window.print()
+ }catch(e){error.value=explain(e)}finally{busy.value=false}
+}
+function maskedIdentity(value:string){return value?`${value.slice(0,3)}***********${value.slice(-4)}`:'未填写'}
 async function review(decision:ReviewDecision){
  let r=detail.value
  if(!r||busy.value||uncertain.value||r.status!=='pending')return
@@ -89,6 +102,7 @@ async function review(decision:ReviewDecision){
    const rules=fresh.reviewRules
    if(!rules){await showReviewError(decision,'本赛事人数要求尚未配置，请先完善赛事设置。');return}
    if(!/^\d+$/.test(count)||!Number.isSafeInteger(Number(count))||Number(count)<rules.minPlayers||Number(count)>rules.maxPlayers){await showReviewError(decision,`参赛人数须填写${rules.minPlayers}–${rules.maxPlayers}人的整数，请根据报名材料核对。`);return}
+   if(fresh.players.length&&Number(count)!==fresh.players.length){await showReviewError(decision,`核对人数须与本次报名名单的${fresh.players.length}人一致。名单有误时请驳回，由领队修改后重新提交。`);return}
    if(!checkedMaterials.value){await showReviewError(decision,'请先核对报名材料，再勾选“已核对报名材料与参赛要求”，即可审核通过。');return}
   }
   if(!window.confirm(decision==='approved'?`确认通过“${r.teamName}”的报名？核对人数：${count}人，当前要求：${r.reviewRules!.minPlayers}–${r.reviewRules!.maxPlayers}人。`:`确认驳回“${r.teamName}”的报名并释放名额？`))return
@@ -126,6 +140,8 @@ onMounted(()=>void loadCompetitions())
  <div class="registration-workspace">
   <section class="registration-inbox"><div class="card-heading"><h2>{{ applied.competitionId&&applied.status==='approved'?'参赛球队名单':'报名总览' }}</h2><span class="muted">当前已加载 {{ records.length }} 条</span></div><p v-if="busy&&!records.length" class="muted">正在读取报名…</p><div v-else-if="!records.length&&!error" class="account-card competition-empty"><h3>当前没有符合条件的报名</h3></div><button v-for="r in records" :key="r.id" class="registration-inbox-item" :class="{selected:detail?.id===r.id}" :disabled="busy" @click="open(r.id)"><span class="registration-item-top"><strong>{{ r.teamName }}</strong><span class="application-status" :class="r.status">{{ registrationStates[r.status] }}</span></span><span>{{ r.competitionName }}</span><span class="muted">{{ r.district }} · {{ r.project }} · {{ r.attachmentCount }} 份材料</span><span class="muted">提交于 {{ competitionTime(r.submittedAt) }}</span></button><button v-if="cursor" class="secondary-button" :disabled="busy" @click="load(true)">加载更多报名</button></section>
   <article v-if="detail" class="account-card registration-review-detail"><div class="card-heading"><div><span class="eyebrow">报名详情</span><h2>{{ detail.teamName }}</h2></div><span class="application-status" :class="detail.status">{{ registrationStates[detail.status] }}</span></div><dl class="registration-details"><div><dt>报名赛事</dt><dd>{{ detail.competitionName }}</dd></div><div><dt>所属地区</dt><dd>{{ detail.form.district }}</dd></div><div><dt>报名项目</dt><dd>{{ detail.form.project }}</dd></div><div><dt>领队姓名</dt><dd>{{ detail.form.leaderName }}</dd></div><div><dt>联系方式</dt><dd>{{ detail.form.contactPhone }}</dd></div><div><dt>提交时间</dt><dd>{{ competitionTime(detail.submittedAt) }}</dd></div><div><dt>{{ detail.status==='pending'?'当前人数要求':detail.review?.rules?'审核时人数要求':'提交时人数要求' }}</dt><dd v-if="displayedRules">{{ displayedRules.minPlayers }}–{{ displayedRules.maxPlayers }}人</dd><dd v-else>尚未配置</dd></div></dl><div class="review-requirements"><h3>提交时的参赛说明</h3><p>{{ detail.requirements }}</p><p class="muted">提交时人数要求：{{ detail.minPlayers }}–{{ detail.maxPlayers }}人。审核通过时按赛事最新人数要求核对，历史记录保留。</p></div>
+   <section v-if="detail.players.length" class="review-files registration-players-admin"><div class="card-heading"><div><h3>参赛名单快照 · {{ detail.players.length }}人</h3><p class="muted">展示提交时名单；身份号码已脱敏。</p></div><button v-if="detail.status==='approved'" class="secondary-button" :disabled="busy" @click="printCertificates">打印／另存参赛证 PDF</button></div><div v-for="p in detail.players" :key="p.id" class="registration-player-admin"><img v-if="p.photoUrl" class="registration-player-photo" :src="p.photoUrl" :alt="p.name+'的参赛照片'"/><div v-else class="registration-player-photo registration-player-photo-empty">{{ p.number }}</div><div><strong>{{ p.name }} · {{ p.number }}号</strong><span class="muted">{{ p.position==='goalkeeper'?'门将':p.position==='defender'?'后卫':p.position==='midfielder'?'中场':'前锋' }} · {{ p.age }}岁 · {{ p.gender==='male'?'男':p.gender==='female'?'女':'未填写性别' }}</span><span class="muted">出生日期：{{ p.birthDate }} · 身份证：{{ maskedIdentity(p.idNumber) }}</span></div></div></section>
+   <Teleport to="body"><section v-if="detail.status==='approved'&&detail.players.length" class="certificate-print-area" aria-hidden="true"><article v-for="p in detail.players" :key="p.id" class="certificate-print-card"><header><span>OFFICIAL PLAYER PASS</span><strong>参赛证</strong></header><div class="certificate-print-body"><img v-if="p.photoUrl" :src="p.photoUrl" :alt="p.name+'照片'"/><div v-else class="certificate-print-placeholder">{{ p.number }}</div><div class="certificate-print-copy"><h1>{{ p.name }}</h1><strong>{{ detail.teamName }}</strong><span>{{ detail.competitionName }}</span><span>{{ detail.form.project }} · {{ p.number }}号</span><span>{{ p.position==='goalkeeper'?'门将':p.position==='defender'?'后卫':p.position==='midfielder'?'中场':'前锋' }} · {{ p.age }}岁 · {{ p.gender==='male'?'男':p.gender==='female'?'女':'未填写性别' }}</span><span>身份证：{{ maskedIdentity(p.idNumber) }}</span></div></div><footer>邻里足球 · 经赛事报名审核通过</footer></article></section></Teleport>
    <section class="review-files"><h3>报名材料 · {{ detail.attachments.length }}份</h3><div v-for="f in detail.attachments" :key="f.id"><span class="review-file-type">{{ f.extension.toUpperCase() }}</span><div><strong>{{ f.name }}</strong><span class="muted">{{ fileSize(f.size) }}</span></div><button class="secondary-button" :disabled="busy" @click="file(f)">下载</button></div></section>
    <section class="review-files registration-file-history">
     <h3>历史报名材料</h3><p class="muted">仅本人和管理员可查看已替换的附件。历史材料仅供查阅，不作为本次审核材料，也不代表完整的历次提交批次。</p>

@@ -25,8 +25,9 @@ function fixture() {
   }
   m.seed('users', uid, { appId: APP_ID, openId: 'owner', nickname: '测试领队', registrationUploadSlots: [] })
   m.seed('leaderTeamBindings', uid, { teamId: tid })
-  m.seed('teams', tid, { name: '测试球队', district: '黄浦区', contactPhone: '13800000000', leaderUserId: uid, status: 'active', schemaVersion: 1, version: 1, roster: [] })
-  m.seed('competitions', cid, { name: '测试赛事', registrationRequirements: '提交完整参赛材料', displayEnabled: true, registrationEnabled: true, registrationStartAt: '2026-11-01T00:00:00Z', registrationEndAt: '2026-11-25T00:00:00Z', registrationConfig: { projects: ['男子组'], teamLimit: 16, minPlayers: 5, maxPlayers: 15 }, registrationRulesVersion: 1 })
+  m.seed('teams', tid, { name: '测试球队', district: '黄浦区', contactPhone: '13800000000', leaderUserId: uid, status: 'active', schemaVersion: 1, version: 1, roster: [{ id:'p_'+'a'.repeat(32),name:'测试球员',number:10,position:'midfielder' }] })
+  m.seed('players','p_'+'a'.repeat(32),{id:'p_'+'a'.repeat(32),teamId:tid,name:'测试球员',number:10,position:'midfielder',gender:'male',birthDate:'2000-01-01',idNumber:'110101200001010019',status:'active'})
+  m.seed('competitions', cid, { name: '测试赛事',startDate:'2026-11-20', registrationRequirements: '提交完整参赛材料', displayEnabled: true, registrationEnabled: true, registrationStartAt: '2026-11-01T00:00:00Z', registrationEndAt: '2026-11-25T00:00:00Z', registrationConfig: { projects: ['男子组'], teamLimit: 16, minPlayers: 1, maxPlayers: 15 }, registrationRulesVersion: 1 })
   const authorize = async (token: string) => token === 'test' ? { ok: true, admin: { username: 'admin' } } : { ok: false, error: { code: 'UNAUTHORIZED' } }
   const cleaner = createRegistrationCleanupService({ store: m.registrationStore, storage, authorize, now, logger: { error() {} } })
   const admin = createAdminRegistrationService({ store: m.registrationStore, storage, authorize, now, uploadsEnabled: true, logger: { error() {} } })
@@ -35,7 +36,7 @@ function fixture() {
   const start = (handler = uploader, uploadRequest = requestId) => handler({ action: 'files.start', competitionId: cid, requestId: uploadRequest, name: '材料.pdf', size: pdf.length })
   const send = (id: string, handler = uploader) => handler({ action: 'files.chunk', id, index: 0, data: pdf.toString('base64') })
   const clean = (extra = {}) => cleaner({ action: 'registrations.cleanup', token: 'test', ...extra })
-  const submit = (id: string, extra = {}) => registration({ action: 'registrations.submit', competitionId: cid, expectedVersion: 0, rulesVersion: 1, requestId: 'b'.repeat(32), attachmentIds: [id], form: { teamName: '测试球队', district: '黄浦区', project: '男子组', leaderName: '测试领队', contactPhone: '13800000000' }, ...extra })
+  const submit = (id: string, extra = {}) => registration({ action: 'registrations.submit', competitionId: cid, expectedVersion: 0, rulesVersion: 1, requestId: 'b'.repeat(32), attachmentIds: [id], playerIds: ['p_'+'a'.repeat(32)], form: { teamName: '测试球队', district: '黄浦区', project: '男子组', leaderName: '测试领队', contactPhone: '13800000000' }, ...extra })
   const expire = () => { clock.value += 86400001 }
   function seed(index: number, extra: any = {}) {
     const id = 'f_' + index.toString(16).padStart(32, '0'), path = `registration-materials/${index.toString(16).padStart(48, '0')}.pdf`
@@ -77,7 +78,7 @@ test('upload, approve, replace, cancel and re-register retain every bound final 
     return { id: started.id, path: s.read('registrationFiles', started.id).fileID }
   }
   const first = await upload(1), submitted = await s.submit(first.id); assert.equal(submitted.ok, true)
-  const approved = await s.admin({ action: 'registrations.review', token: 'test', id: submitted.registration.id, expectedVersion: 1, requestId: 'c'.repeat(32), decision: 'approved', reason: '', playerCount: 8 })
+  const approved = await s.admin({ action: 'registrations.review', token: 'test', id: submitted.registration.id, expectedVersion: 1, requestId: 'c'.repeat(32), decision: 'approved', reason: '', playerCount: 1 })
   assert.equal(approved.ok, true); assert.equal(approved.registration.status, 'approved')
   const second = await upload(2), replaced = await s.submit(second.id, { expectedVersion: 2, requestId: 'd'.repeat(32) })
   assert.equal(replaced.ok, true); assert.equal(parseRegistration(replaced.registration).status, 'pending')

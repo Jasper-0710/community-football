@@ -13,23 +13,55 @@ const {createRegistrationFileService,CHUNK}=require('../cloudfunctions/teamManag
 const cid='c_'+'c'.repeat(32),req='a'.repeat(32),fid='f_'+'f'.repeat(32),fid2='f_'+'e'.repeat(32)
 const form={teamName:'上海社区测试队',district:'黄浦区',project:'男子组',leaderName:'测试领队',contactPhone:'021-55556666'}
 const config={projects:['男子组','女子组'],teamLimit:1,minPlayers:5,maxPlayers:15}
-const event={action:'registrations.submit',competitionId:cid,expectedVersion:0,rulesVersion:1,requestId:req,form,attachmentIds:[fid]}
+const playerIdsA=['a','b','c','d','e'].map(c=>'p_'+c.repeat(32)),playerIdsB=['f','0','1','2','3'].map(c=>'p_'+c.repeat(32))
+const event={action:'registrations.submit',competitionId:cid,expectedVersion:0,rulesVersion:1,requestId:req,form,attachmentIds:[fid],playerIds:playerIdsA}
 function fixture(){
  const m=createRegistrationMemory(),clock={value:Date.parse('2026-11-05T00:00:00Z')},files=new Map<string,Buffer>(),now=()=>clock.value
  const storage={path:(id:string)=>id,async prepare(path:string){return path},async upload(path:string,b:Buffer){files.set(path,Buffer.from(b));return path},async download(path:string){if(!files.has(path))throw Error('missing');return Buffer.from(files.get(path)!)},async remove(paths:string[]){paths.forEach(p=>files.delete(p));return paths},async link(path:string){return 'https://example.test/file?authorized=temporary'}}
- for(const owner of ['owner-a','owner-b']){const uid=userId(APP_ID,owner);m.seed('users',uid,{appId:APP_ID,openId:owner,nickname:'测试领队',role:'leader'});m.seed('leaderTeamBindings',uid,{teamId:'t_'+uid});m.seed('teams','t_'+uid,{name:'原球队名',district:'黄浦区',contactPhone:'021-55556666',leaderUserId:uid,status:'active',schemaVersion:1,version:1,roster:[]});m.seed('registrationFiles',owner==='owner-a'?fid:fid2,{ownerUserId:uid,competitionId:cid,status:'ready',name:'报名.pdf',size:100,extension:'pdf',fileID:'private-original',expiresAt:now()+86400000})}
+ for(const owner of ['owner-a','owner-b']){const uid=userId(APP_ID,owner),playerIds=owner==='owner-a'?playerIdsA:playerIdsB,players=playerIds.map((id,index)=>({id,teamId:'t_'+uid,name:`测试球员${index+1}`,number:index+10,position:'midfielder',gender:'male',birthDate:`2000-01-0${index+1}`,idNumber:'110101200001010019',status:'active',photoFileId:''}));m.seed('users',uid,{appId:APP_ID,openId:owner,nickname:'测试领队',role:'leader'});m.seed('leaderTeamBindings',uid,{teamId:'t_'+uid});m.seed('teams','t_'+uid,{name:'原球队名',district:'黄浦区',contactPhone:'021-55556666',leaderUserId:uid,status:'active',schemaVersion:1,version:1,roster:players.map(player=>({id:player.id,name:player.name,number:player.number,position:player.position}))});for(const player of players)m.seed('players',player.id,player);m.seed('registrationFiles',owner==='owner-a'?fid:fid2,{ownerUserId:uid,competitionId:cid,status:'ready',name:'报名.pdf',size:100,extension:'pdf',fileID:'private-original',expiresAt:now()+86400000})}
  m.seed('competitions',cid,{name:'社区足球赛',description:'赛事说明',format:'round_robin',formatDescription:'循环赛',venue:'社区球场',startDate:'2026-11-20',endDate:'2026-11-25',registrationRequirements:'提交材料，等待审核',displayEnabled:true,registrationEnabled:true,registrationStartAt:'2026-11-01T00:00:00.000Z',registrationEndAt:'2026-11-10T00:00:00.000Z',registrationConfig:config,registrationRulesVersion:1,version:1,createdAt:now(),updatedAt:now()})
  const handler=(owner='owner-a',enabled=true,appid=APP_ID)=>createRegistrationService({store:m.registrationStore,context:()=>({OPENID:owner,APPID:appid}),uploadsEnabled:enabled,storage,now,logger:{error(){}}})
  const service=handler(),admin=createAdminRegistrationService({store:m.registrationStore,authorize:async(token:string)=>token==='test-token'?{ok:true,admin:{username:'admin'}}:{ok:false,error:{code:'UNAUTHORIZED'}},uploadsEnabled:true,storage,now,logger:{error(){}}})
  const upload=(owner='owner-a',enabled=true)=>createRegistrationFileService({store:m.store,storage,enabled,context:()=>({OPENID:owner,APPID:APP_ID}),now,logger:{error(){}}})
- const review=(r:any,decision='approved',fields={})=>admin({action:'registrations.review',id:r.id,expectedVersion:r.version,requestId:'b'.repeat(32),decision,reason:decision==='rejected'?'材料不完整':'',playerCount:decision==='approved'?8:null,token:'test-token',...fields})
+ const review=(r:any,decision='approved',fields={})=>admin({action:'registrations.review',id:r.id,expectedVersion:r.version,requestId:'b'.repeat(32),decision,reason:decision==='rejected'?'材料不完整':'',playerCount:decision==='approved'?5:null,token:'test-token',...fields})
  return {...m,clock,files,storage,handler,service,admin,upload,review,uid:userId(APP_ID,'owner-a'),submit:(extra={})=>service({...event,...extra})}
 }
 test('submission stores five fields and immutable files, requires review, snapshots requirements and safely retries',async()=>{
  const s=fixture(),r=await s.submit();assert.equal(r.ok,true);const parsed=parseRegistration(r.registration);assert.equal(parsed.status,'pending');assert.equal(parsed.form.leaderName,'测试领队');assert.equal(parsed.minPlayers,5);assert.equal('fileID' in parsed.attachments[0],false)
+ assert.equal(parsed.players.length,5);assert.equal(parsed.players[0].age,26);assert.equal(parsed.players[0].birthDate,'2000-01-01');assert.equal(parsed.players[0].idNumber,'110101200001010019')
+ const old=structuredClone(s.read('players',playerIdsA[0]));s.seed('players',playerIdsA[0],{...old,name:'之后改名',birthDate:'1999-01-01',idNumber:'110101199901010011'})
+ const reread=parseRegistration((await s.service({action:'registrations.getMine',id:parsed.id})).registration);assert.equal(reread.players[0].name,'测试球员1');assert.equal(reread.players[0].age,26);assert.equal(reread.players[0].birthDate,'2000-01-01');assert.equal(reread.players[0].idNumber,'110101200001010019')
+ const legacy=structuredClone(r.registration);delete legacy.players;assert.deepEqual(parseRegistration(legacy).players,[])
  assert.deepEqual(await s.submit(),r);assert.equal(s.read('competitions',cid).registrationStats.occupied,1);assert.equal(s.read('teams','t_'+s.uid).version,2)
  assert.equal(parseRegistrationPage(await s.service({action:'registrations.listMine'})).registrations.length,1);assert.equal(parsePreparation(await s.service({action:'registrations.prepare',competitionId:cid})).registration?.id,r.registration.id)
  assert.equal((await s.review(parsed)).registration.status,'approved');assert.equal((await s.submit()).registration.status,'approved')
+})
+test('S2-06 enforces the same-team player selection, configured range, and complete age data server-side',async()=>{
+ const s=fixture()
+ assert.equal((await s.submit({playerIds:[]})).error.code,'INVALID_ARGUMENT')
+ assert.equal((await s.submit({playerIds:playerIdsA.slice(0,4)})).error.code,'INVALID_ARGUMENT')
+ assert.equal((await s.submit({playerIds:[...playerIdsA,playerIdsB[0]]})).error.code,'INVALID_PLAYER')
+ s.seed('players',playerIdsA[0],{...s.read('players',playerIdsA[0]),birthDate:''})
+ assert.equal((await s.submit()).error.code,'INVALID_PLAYER')
+})
+test('S2-06 approval requires the reviewed headcount to equal the submitted roster snapshot',async()=>{
+ const s=fixture(),r=(await s.submit()).registration
+ assert.equal((await s.review(r,'approved',{playerCount:8})).error.code,'INVALID_ARGUMENT')
+ assert.equal(s.read('registrations',r.id).status,'pending')
+ assert.equal((await s.review(r)).registration.status,'approved')
+})
+test('S2-06 preparation signs private photos and resubmission cannot reselect a removed player from its old snapshot',async()=>{
+ const s=fixture(),p=s.read('players',playerIdsA[0]),fileID=`cloud://test/player-photos/${s.uid}/${p.id}/${'a'.repeat(48)}.jpg`
+ s.seed('players',p.id,{...p,photoFileId:fileID})
+ const prepared=await s.service({action:'registrations.prepare',competitionId:cid})
+ assert.match(prepared.team.players[0].photoUrl,/^https:/)
+ assert.equal(JSON.stringify(prepared).includes(fileID),false);assert.equal(JSON.stringify(prepared).includes('_photoFileId'),false)
+ const submitted=await s.submit();assert.equal(submitted.ok,true)
+ s.seed('players',p.id,{...p,status:'removed'})
+ const historical=await s.service({action:'registrations.getMine',id:submitted.registration.id})
+ assert.match(historical.registration.players[0].photoUrl,/^https:/,'old snapshot photo must remain readable')
+ assert.equal((await s.submit({expectedVersion:submitted.registration.version,requestId:'c'.repeat(32)})).error.code,'INVALID_PLAYER')
+ assert.equal((await s.submit()).ok,true,'an exact committed retry keeps its original result')
 })
 test('S2-07 preparation returns only the current leader’s default and never rewrites the submitted name',async()=>{
  const s=fixture(),id='t_'+s.uid,event={action:'registrations.prepare',competitionId:cid}
@@ -111,11 +143,11 @@ test('history pagination rejects stale versions and concurrent changes; old bind
  assert.equal((await service({...request,expectedVersion:2})).error.code,'CONFLICT')
 })
 test('last-place races never overbook, rejection releases slot and approved edits reenter review',async()=>{
- const s=fixture();const results=await Promise.all([s.submit(),s.handler('owner-b')({...event,attachmentIds:[fid2]})]);assert.equal(results.filter(r=>r.ok).length,1);assert.equal(results[1].error.code,'CAPACITY_FULL')
+ const s=fixture();const results=await Promise.all([s.submit(),s.handler('owner-b')({...event,attachmentIds:[fid2],playerIds:playerIdsB})]);assert.equal(results.filter(r=>r.ok).length,1);assert.equal(results[1].error.code,'CAPACITY_FULL')
  const pending=results[0].registration,approved=(await s.review(pending)).registration
  const edited=await s.submit({expectedVersion:approved.version,requestId:'c'.repeat(32),form:{...form,leaderName:'新领队'}});assert.equal(edited.registration.status,'pending');assert.equal(s.read('competitions',cid).registrationStats.occupied,1)
  await s.review(edited.registration,'rejected',{requestId:'d'.repeat(32)});assert.equal(s.read('competitions',cid).registrationStats.occupied,0)
- assert.equal((await s.handler('owner-b')({...event,attachmentIds:[fid2]})).ok,true)
+ assert.equal((await s.handler('owner-b')({...event,attachmentIds:[fid2],playerIds:playerIdsB})).ok,true)
  assert.equal((await s.submit({expectedVersion:4,requestId:'e'.repeat(32)})).error.code,'CAPACITY_FULL')
 })
 test('deadline uses server time, locks edits/cancellation at exact end; approval can continue after end',async()=>{
@@ -186,7 +218,7 @@ test('a review response lost after commit retries safely, while failed review wr
   return result
  }}
  const admin=createAdminRegistrationService({store,authorize:async()=>({ok:true,admin:{username:'admin'}}),now:()=>s.clock.value,logger:{error(){}}})
- const review={action:'registrations.review',id:pending.id,expectedVersion:pending.version,requestId:'b'.repeat(32),decision:'approved',reason:'',playerCount:8}
+ const review={action:'registrations.review',id:pending.id,expectedVersion:pending.version,requestId:'b'.repeat(32),decision:'approved',reason:'',playerCount:5}
  assert.equal((await admin(review)).error.code,'SERVICE_UNAVAILABLE')
  assert.equal(s.read('registrations',pending.id).status,'approved')
  const committed=structuredClone([...s.records])
@@ -204,6 +236,7 @@ test('existing pending registration uses current 2–18 rules after submission u
  const s=fixture()
  s.seed('competitions',cid,{...s.read('competitions',cid),registrationConfig:{...config,maxPlayers:18}})
  const submitted=parseRegistration((await s.submit()).registration)
+ const legacy=s.read('registrations',submitted.id);delete legacy.players;s.seed('registrations',submitted.id,legacy)
  s.seed('competitions',cid,{...s.read('competitions',cid),registrationConfig:{...config,minPlayers:2,maxPlayers:18},registrationRulesVersion:2})
  const result=await s.review(submitted,'approved',{playerCount:2})
  assert.equal(result.ok,true,JSON.stringify(result))
@@ -240,7 +273,7 @@ test('legacy approved records remain readable using their original player range'
  const approved=(await s.review(submitted)).registration
  const record=s.read('registrations',submitted.id);delete record.review.rules;s.seed('registrations',submitted.id,record)
  const old=parseRegistration((await s.service({action:'registrations.getMine',id:submitted.id})).registration)
- assert.equal(old.review?.playerCount,8);assert.equal(old.review?.rules,null)
+ assert.equal(old.review?.playerCount,5);assert.equal(old.review?.rules,null)
  assert.throws(()=>parseRegistration({...approved,review:{...approved.review,rules:{minPlayers:0,maxPlayers:18,rulesVersion:2}}}))
 })
 test('all submission writes roll back together on storage failure; uncertain retries cannot multiply seats',async()=>{

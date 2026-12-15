@@ -5,7 +5,7 @@ import type {LeaderOption,TeamMutation} from '../../src/domain/team-maintenance'
 import type {createAdminAuth} from './auth'
 const props=defineProps<{auth:ReturnType<typeof createAdminAuth>;team:ManagedTeam|null;mode:'create'|'team'|'player'|'remove'|'leader'|'dissolve';player?:TeamPlayer}>()
 const emit=defineEmits<{saved:[team:ManagedTeam];cancel:[];reload:[];busy:[value:boolean]}>()
-const form=reactive({name:props.mode==='player'?props.player?.name||'':props.team?.name||'',district:props.team?.district||'',description:props.team?.description||'',contactPhone:props.team?.contactPhone||'',number:props.player?.number?.toString()||'',position:props.player?.position||'',leaderId:'',confirmName:''})
+const form=reactive({name:props.mode==='player'?props.player?.name||'':props.team?.name||'',district:props.team?.district||'',description:props.team?.description||'',contactPhone:props.team?.contactPhone||'',number:props.player?.number?.toString()||'',position:props.player?.position||'',gender:props.player?.gender||'unspecified',birthDate:props.player?.birthDate||'',idNumber:props.player?.idNumber||'',leaderId:'',confirmName:''})
 const leaders=ref<LeaderOption[]>([]),leaderCursor=ref<string|null>(null),leadersBusy=ref(false),leadersError=ref('')
 const saving=ref(false),error=ref(''),stale=ref(false),pending=ref<TeamMutation|null>(null),checked=ref(false),checking=ref(false)
 const fieldErrors=ref<Record<string,string>>({}),requestId=teamRequestId(),playerId=props.player?.id||'p_'+teamRequestId()
@@ -42,13 +42,16 @@ function validate(){
   if(!/^\d{1,2}$/.test(form.number)||n<1||n>99)e.number='球衣号码须为1–99的整数。'
   else if(props.team?.players.some(p=>p.id!==props.player?.id&&p.number===n))e.number='该球衣号码已被本队其他球员使用。'
   if(!playerPositions.some(p=>p.value===form.position))e.position='请选择球员位置。'
+  if(!['male','female','unspecified'].includes(form.gender))e.gender='请选择球员性别。'
+  if(form.birthDate&&!/^\d{4}-\d{2}-\d{2}$/.test(form.birthDate))e.birthDate='出生日期格式不正确。'
+  if(form.idNumber&&!/^\d{17}[\dXx]$/.test(form.idNumber))e.idNumber='身份证号码须为18位。'
  }
  if(['leader','dissolve'].includes(props.mode)&&form.confirmName.trim()!==props.team?.name)e.confirmName='请输入完整且一致的球队名称。'
  fieldErrors.value=e;return !Object.keys(e).length
 }
 function mutation():TeamMutation{
  const base={id:props.team!.id,expectedVersion:props.team!.version,requestId}
- if(props.mode==='player')return {action:'teams.savePlayerAdmin',...base,playerId,form:{name:form.name.trim(),number:Number(form.number),position:form.position as 'goalkeeper'|'defender'|'midfielder'|'forward'}}
+ if(props.mode==='player')return {action:'teams.savePlayerAdmin',...base,playerId,form:{name:form.name.trim(),number:Number(form.number),position:form.position as 'goalkeeper'|'defender'|'midfielder'|'forward',gender:form.gender as 'male'|'female'|'unspecified',birthDate:form.birthDate,idNumber:form.idNumber.trim().toUpperCase()}}
  if(props.mode==='remove')return {action:'teams.removePlayerAdmin',...base,playerId,confirmName:props.player!.name}
  if(props.mode==='leader')return {action:'teams.assignLeaderAdmin',...base,leaderId:form.leaderId,confirmName:form.confirmName.trim()}
  if(props.mode==='dissolve')return {action:'teams.dissolveAdmin',...base,confirmName:form.confirmName.trim()}
@@ -90,6 +93,8 @@ onUnmounted(()=>{epoch++})
   <template v-if="mode==='player'">
    <label for="admin-player-name">球员姓名</label><input id="admin-player-name" v-model="form.name" maxlength="60" :aria-invalid="!!fieldErrors.name"/><p v-if="fieldErrors.name" class="field-error" role="alert">{{ fieldErrors.name }}</p>
    <div class="form-grid"><div><label for="admin-player-number">球衣号码</label><input id="admin-player-number" v-model="form.number" inputmode="numeric" maxlength="2" :aria-invalid="!!fieldErrors.number"/><p v-if="fieldErrors.number" class="field-error" role="alert">{{ fieldErrors.number }}</p></div><div><label for="admin-player-position">场上位置</label><select id="admin-player-position" v-model="form.position" :aria-invalid="!!fieldErrors.position"><option value="">请选择位置</option><option v-for="p in playerPositions" :key="p.value" :value="p.value">{{ p.label }}</option></select><p v-if="fieldErrors.position" class="field-error" role="alert">{{ fieldErrors.position }}</p></div></div>
+   <div class="form-grid"><div><label for="admin-player-gender">性别</label><select id="admin-player-gender" v-model="form.gender" :aria-invalid="!!fieldErrors.gender"><option value="unspecified">未填写</option><option value="male">男</option><option value="female">女</option></select><p v-if="fieldErrors.gender" class="field-error" role="alert">{{ fieldErrors.gender }}</p></div><div><label for="admin-player-birth-date">出生日期</label><input id="admin-player-birth-date" v-model="form.birthDate" type="date" :max="new Date().toISOString().slice(0,10)" :aria-invalid="!!fieldErrors.birthDate"/><p v-if="fieldErrors.birthDate" class="field-error" role="alert">{{ fieldErrors.birthDate }}</p></div></div>
+   <label for="admin-player-id-number">身份证号码（仅授权后台可查看）</label><input id="admin-player-id-number" v-model="form.idNumber" maxlength="18" autocomplete="off" :aria-invalid="!!fieldErrors.idNumber"/><p v-if="fieldErrors.idNumber" class="field-error" role="alert">{{ fieldErrors.idNumber }}</p>
   </template>
   <p v-if="mode==='remove'" class="section-guide">确认将 <strong>{{ player?.number }}号 · {{ player?.name }}</strong> 移出 <strong>{{ team?.name }}</strong> 的当前名单？移出后号码可以重新使用，该球员的历史档案仍会保留。</p>
   <template v-if="mode==='leader'||mode==='dissolve'"><p v-if="checking" role="status">正在核对解散条件…</p><label for="admin-team-confirm">输入完整球队名称确认</label><p class="team-confirm-name">{{ team?.name }}</p><input id="admin-team-confirm" v-model="form.confirmName" autocomplete="off" :aria-invalid="!!fieldErrors.confirmName"/><p v-if="fieldErrors.confirmName" class="field-error" role="alert">{{ fieldErrors.confirmName }}</p></template>

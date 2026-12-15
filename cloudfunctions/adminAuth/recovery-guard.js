@@ -1,13 +1,27 @@
 'use strict'
 const { randomBytes } = require('node:crypto')
-const COLLECTION = 'platformSettings', ID = 'recovery_control', VERSION = 1, LEASE_MS = 120000
+const COLLECTION = 'platformSettings', ID = 'recovery_control', VERSION = 1, LEASE_MS = 120000, CONTROL_TRANSACTION_RETRIES = 3, CONTROL_CONFLICT_RETRIES = 7
 const unavailable = () => ({ ok: false, error: { code: 'SERVICE_MAINTENANCE', message: '平台正在备份或恢复，请稍后重新读取。当前不能保存。' } })
-function createRecoveryControl(database, now = Date.now) {
+function isTransactionConflict(error) {
+  const code = String(error?.code ?? error?.errCode ?? '').toUpperCase()
+  const message = String(error?.message ?? '').toLowerCase()
+  return code === 'DATABASE_TRANSACTION_CONFLICT' || code === 'TRANSACTION_CONFLICT' || message.includes('transaction conflict') || message.includes('database_transaction_conflict')
+}
+function createRecoveryControl(database, now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), random = Math.random) {
   const read = async () => (await database.collection(COLLECTION).doc(ID).get()).data || {}
-  const atomic = callback => database.runTransaction(async tx => {
-    const ref = tx.collection(COLLECTION).doc(ID), state = (await ref.get()).data || {}
-    return callback(state, async value => { const { _id, ...data } = value; await ref.set({ data }) })
-  })
+  const atomic = async callback => {
+    for (let retry = 0; ; retry++) {
+      try {
+        return await database.runTransaction(async tx => {
+          const ref = tx.collection(COLLECTION).doc(ID), state = (await ref.get()).data || {}
+          return callback(state, async value => { const { _id, ...data } = value; await ref.set({ data }) })
+        }, CONTROL_TRANSACTION_RETRIES)
+      } catch (error) {
+        if (!isTransactionConflict(error) || retry >= CONTROL_CONFLICT_RETRIES) throw error
+        await sleep(Math.min(1600, 50 * 2 ** retry) + Math.floor(random() * 81))
+      }
+    }
+  }
   return { read, atomic, now }
 }
 // A lease covers the entire invocation, including uploads and cleanup outside a
@@ -17,6 +31,7 @@ function createRecoveryGuard({ control, now = Date.now, logger = console }) {
     if (event?.action === 'recovery.guardStatus') return { ok: true, recoveryGuardVersion: VERSION }
     const id = randomBytes(16).toString('hex')
     let admitted = false
+    let phase = 'admission'
     try {
       if (readOnly) {
         const state = await control.read()
@@ -31,12 +46,22 @@ function createRecoveryGuard({ control, now = Date.now, logger = console }) {
         })
         if (!admitted) return unavailable()
       }
+      phase = 'handler'
       return await handler(event)
-    } catch {
-      logger?.error?.('[recovery] guarded operation unavailable')
+    } catch (error) {
+      const rawCode = error?.code ?? error?.errCode
+      const code = typeof rawCode === 'string' || typeof rawCode === 'number' ? String(rawCode).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80) || 'UNKNOWN' : 'UNKNOWN'
+      logger?.error?.('[recovery] guarded operation unavailable', { phase, code })
       return { ok: false, error: { code: 'SERVICE_UNAVAILABLE', message: '平台服务暂不可用，请重新读取确认后再操作。' } }
     } finally {
-      if (admitted) try { await control.atomic(async (state, save) => { await save({ ...state, leases: (state.leases || []).filter(item => item.id !== id && item.until > now()) }) }) } catch { logger?.error?.('[recovery] invocation lease awaiting expiry') }
+      if (admitted) try {
+        phase = 'release'
+        await control.atomic(async (state, save) => { await save({ ...state, leases: (state.leases || []).filter(item => item.id !== id && item.until > now()) }) })
+      } catch (error) {
+        const rawCode = error?.code ?? error?.errCode
+        const code = typeof rawCode === 'string' || typeof rawCode === 'number' ? String(rawCode).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80) || 'UNKNOWN' : 'UNKNOWN'
+        logger?.error?.('[recovery] invocation lease awaiting expiry', { phase, code })
+      }
     }
   }
 }
@@ -51,4 +76,4 @@ async function withRecoveryLock(control, purpose, operation, now = Date.now) {
   try { return await operation(owner) }
   finally { await control.atomic(async (state, save) => { if (state.lock?.owner === owner) await save({ ...state, lock: null }) }) }
 }
-module.exports = { createRecoveryControl, createRecoveryGuard, withRecoveryLock, COLLECTION, ID, VERSION, LEASE_MS }
+module.exports = { createRecoveryControl, createRecoveryGuard, withRecoveryLock, COLLECTION, ID, VERSION, LEASE_MS, CONTROL_TRANSACTION_RETRIES, CONTROL_CONFLICT_RETRIES }

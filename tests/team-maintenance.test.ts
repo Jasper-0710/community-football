@@ -78,6 +78,13 @@ test('E field limits match leader rules and invalid forms leave every business r
  for(const change of [{name:''},{name:'中'.repeat(31)},{number:0},{number:100},{number:1.5},{number:'9'},{position:'other'},{teamId:'forged'}])assert.equal((await add(f,{form:{...player,...change}})).error.code,'INVALID_ARGUMENT')
  assert.deepEqual(snapshot(f),before)
 })
+test('S2-06 admin player editing validates and preserves private profile fields',async()=>{
+ const f=await createMaintenanceFixture(),extended={...player,gender:'male',birthDate:'2000-01-01',idNumber:'110101200001010010'}
+ const saved=await add(f,{form:extended}),updated=saved.team.players.find((p:any)=>p.id===pid);assert.equal(saved.ok,true);assert.equal(updated.gender,'male');assert.equal(updated.birthDate,'2000-01-01');assert.equal(updated.idNumber,extended.idNumber)
+ const before=snapshot(f)
+ for(const change of [{birthDate:'2026-02-30'},{birthDate:'2099-01-01'},{idNumber:'110101200001010018'},{birthDate:'2001-01-01'}])assert.equal((await add(f,{form:{...extended,...change}})).error.code,'INVALID_ARGUMENT')
+ assert.deepEqual(snapshot(f),before)
+})
 test('E admin edits synchronize leader phone/public profiles/search, preserve registration facts, and reject concurrent stale writes',async()=>{
  const f=await createMaintenanceFixture(),registrations=await f.contentStore.scan('registrations'),before=f.read('teams',f.id),request={id:f.id,expectedVersion:before.version,requestId:f.request(),form}
  f.seed('teams',f.id,{...before,leaderName:'不公开的领队姓名'})

@@ -231,6 +231,26 @@ dd { margin: 0; overflow-wrap: anywhere; font-weight: 500; }
 .registration-details{display:grid;grid-template-columns:1fr 1fr;gap:18px}.registration-details>div{display:flex!important;flex-direction:column;gap:7px;padding:0!important;border:0!important;min-width:0}.registration-details dd{margin:0;overflow-wrap:anywhere}.registration-details dt{font-size:14px}
 .review-requirements,.review-files,.review-controls,.review-result,.review-timeline{padding-top:22px;margin-top:22px;border-top:1px solid #e1e7de}.review-requirements p{white-space:pre-wrap;line-height:1.8;color:#536357}
 .review-files>div{display:flex;align-items:center;gap:12px;padding:18px 0;border-bottom:1px solid #edf0e9}.review-files>div>div{display:flex;flex-direction:column;gap:6px;flex:1;min-width:0;overflow-wrap:anywhere}.review-files button{padding:9px 12px;flex-shrink:0}.review-file-type{display:flex;justify-content:center;align-items:center;width:46px;height:46px;border-radius:9px;background:#eef3eb;color:#40654e;font-size:14px;font-weight:700;flex-shrink:0}
+.registration-player-admin{display:flex;align-items:center;gap:14px}.registration-player-admin>div:last-child{display:grid;gap:5px}.registration-player-photo{width:72px;height:88px;object-fit:cover;border-radius:8px;background:#eef3eb}.registration-player-photo-empty{display:grid;place-items:center;color:#40654e;font-size:25px;font-weight:800}.certificate-print-area{display:none}
+@media print {
+  @page { size:A4 portrait; margin:12mm; }
+  body { background:#fff; margin:0; }
+  body > * { display:none!important; }
+  body > .certificate-print-area { display:block!important; width:100%; padding:0; margin:0; }
+  .certificate-print-card { width:148mm; min-height:100mm; box-sizing:border-box; border:1.5mm solid #17674c; border-radius:6mm; padding:7mm; margin:0 auto; display:flex; flex-direction:column; justify-content:space-between; break-after:page; break-inside:avoid; font-family:Arial,'Noto Sans SC',sans-serif; color:#183c2c; background:white; }
+  .certificate-print-card:last-child { break-after:auto; }
+  .certificate-print-card header { display:flex; justify-content:space-between; align-items:center; border-bottom:.4mm solid #d5e2d7; padding-bottom:4mm; color:#17674c; }
+  .certificate-print-card header span { font-size:10pt; letter-spacing:2px; }
+  .certificate-print-card header strong { font-size:22pt; }
+  .certificate-print-body { display:flex; align-items:center; gap:6mm; flex:1; padding:5mm 0; }
+  .certificate-print-body > img,.certificate-print-placeholder { width:36mm; height:45mm; flex:none; object-fit:cover; border-radius:3mm; background:#eef3eb; }
+  .certificate-print-placeholder { display:grid; place-items:center; font-size:30pt; font-weight:800; color:#17674c; }
+  .certificate-print-copy { display:grid; gap:2mm; min-width:0; overflow-wrap:anywhere; }
+  .certificate-print-copy h1 { font-size:22pt; line-height:1.3; margin:0 0 2mm; }
+  .certificate-print-copy strong { font-size:15pt; }
+  .certificate-print-copy span { font-size:11pt; }
+  .certificate-print-card footer { text-align:right; padding-top:3mm; border-top:.3mm solid #d5e2d7; font-size:9pt; color:#536357; }
+}
 .registration-file-history p{line-height:1.7;overflow-wrap:anywhere}.registration-file-history .history-more{margin-top:16px}.registration-file-history .history-file-row span{line-height:1.6}
 .review-controls>p{line-height:1.7}.review-controls .primary-button{width:100%;margin-top:12px}.review-reject{padding-top:20px;margin-top:24px;border-top:1px solid #e0e7dc}.review-reject button{margin-top:14px;color:#963a29}
 .review-timeline>div{display:flex;flex-direction:column;gap:7px;padding:15px 0;border-bottom:1px solid #edf0e9;font-size:14px}.review-timeline p{margin:0;line-height:1.7}.review-result p{line-height:1.7}

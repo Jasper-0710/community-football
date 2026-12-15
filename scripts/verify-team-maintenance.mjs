@@ -75,8 +75,14 @@ try{
  await click('添加球员');await click('保存球员');await form().getByRole('alert').filter({hasText:'请填写球员姓名'}).waitFor()
  await admin.getByLabel('球员姓名',{exact:true}).fill('【验收】后台新增球员');await admin.getByLabel('球衣号码',{exact:true}).fill('7');await admin.getByLabel('场上位置',{exact:true}).selectOption('forward');const beforeDuplicate=mutations.length
  await click('保存球员');await form().getByRole('alert').filter({hasText:'该球衣号码已被'}).waitFor();assert.equal(mutations.length,beforeDuplicate)
+ await admin.getByLabel('性别',{exact:true}).selectOption('male');await admin.getByLabel('出生日期',{exact:true}).fill('2000-01-01');await admin.getByLabel('身份证号码（仅授权后台可查看）',{exact:true}).fill('110101200001010010')
+ for(const width of [390,320]){await admin.setViewportSize({width,height:844});await noOverflow(admin);await shot(`private-player-editor-${width}`)}
  await admin.getByLabel('球衣号码',{exact:true}).fill('9');await click('保存球员');await saved()
  const added=currentTeam().roster.find(p=>p.name==='【验收】后台新增球员');assert.ok(added)
+ assert.equal(f.read('players',added.id).idNumber,'110101200001010010')
+ const publicProfile=await f.content({action:'directory.playerProfilePublic',id:added.id,teamId:f.id})
+ assert.equal(JSON.stringify(publicProfile).includes('110101200001010010'),false)
+ check('S2-06 后台保存性别、生日和身份证，窄屏表单无横向溢出，公开档案不泄露身份证')
  await publicTeam();await user.getByText(added.name,{exact:true}).waitFor();await shot('roster-desktop')
  check('后台添加球员有就近错误提示和同队重号校验，客户端名单同步')
  await admin.getByRole('button',{name:'编辑球员 '+added.name,exact:true}).click();await admin.getByLabel('球员姓名',{exact:true}).fill('【验收】管理员更名球员');await admin.getByLabel('球衣号码',{exact:true}).fill('10')

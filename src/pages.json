@@ -106,6 +106,13 @@
       }
     },
     {
+      "path": "pages/registration/card",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "参赛证"
+      }
+    },
+    {
       "path": "pages/player/detail",
       "style": {
         "navigationStyle": "custom",

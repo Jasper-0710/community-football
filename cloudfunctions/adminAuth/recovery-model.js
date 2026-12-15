@@ -28,6 +28,12 @@ function validateData(data) {
   let count = 0
   const maps = Object.fromEntries(COLLECTIONS.map(name => [name, new Map(data[name].map(row => [row?._id, row]))]))
   const link = (name, id, label) => { if (id && !maps[name].has(id)) fail('INVALID_BACKUP', `备份缺少${label}关联记录。`); return maps[name].get(id) }
+  const playerPhoto = (id, playerId) => {
+    if (!id) return
+    const match = typeof id === 'string' && /^cloud:\/\/[^/]+\/player-photos\/([a-f0-9]{64})\/(p_[a-f0-9]{32})\/[a-f0-9]{48}\.(?:jpg|png)$/.exec(id)
+    // The uploader can be a former leader after an authorized ownership transfer.
+    if (!match || match[2] !== playerId || !maps.users.has(match[1])) fail('INVALID_BACKUP', '球员照片引用无效。')
+  }
   // Older developer-prepared samples deliberately have no authenticated user.
   // Preserve those explicit synthetic owners without inventing login identities.
   const synthetic = row => row?.fixture?.synthetic === true && typeof row.fixture.batchId === 'string' && row.fixture.batchId.length > 0 && row.fixture.source === 'developer-prepared; no real user submission or review'
@@ -48,8 +54,20 @@ function validateData(data) {
   }
   for (const row of data.leaderTeamBindings) { link('users', row._id, '领队用户'); link('teams', row.teamId, '领队球队') }
   for (const row of data.teams) { owner(row, row.leaderUserId, '球队领队'); if (!Array.isArray(row.roster)) fail('INVALID_BACKUP', '球队名单格式无效。'); for (const p of row.roster) link('players', p.id, '球员档案'); link('teamBadges', row.badgeId, '球队队徽') }
-  for (const row of data.players) link('teams', row.teamId, '球员球队')
-  for (const row of data.registrations) { link('competitions', row.competitionId, '报名赛事'); const team = link('teams', row.teamId, '报名球队'); owner(row, row.ownerUserId, '报名用户', team || null); for (const file of row.attachments || []) link('registrationFiles', file.id, '报名材料') }
+  for (const row of data.players) {
+    link('teams', row.teamId, '球员球队')
+    playerPhoto(row.photoFileId, row._id)
+  }
+  for (const row of data.registrations) {
+    link('competitions', row.competitionId, '报名赛事'); const team = link('teams', row.teamId, '报名球队'); owner(row, row.ownerUserId, '报名用户', team || null)
+    for (const file of row.attachments || []) link('registrationFiles', file.id, '报名材料')
+    if (row.players !== undefined && (!Array.isArray(row.players) || row.players.length > 200 || new Set(row.players.map(p => p?.id)).size !== row.players.length)) fail('INVALID_BACKUP', '报名球员快照无效。')
+    for (const p of row.players || []) {
+      const archive = link('players', p?.id, '报名球员')
+      if (!archive || archive.teamId !== row.teamId) fail('INVALID_BACKUP', '报名球员快照归属无效。')
+      playerPhoto(p.photoFileId, p.id)
+    }
+  }
   for (const row of data.matches) { link('competitions', row.competitionId, '比赛赛事'); for (const side of ['home', 'away']) { link('teams', row[side+'TeamId'], '参赛球队'); const prior = link('matches', row[side+'From'], '晋级比赛'); if (prior && prior.competitionId !== row.competitionId) fail('INVALID_BACKUP', '晋级来源跨赛事。') } }
   for (const row of data.resultRevisions) link('matches', row.matchId, '赛果历史比赛')
   for (const row of data.newsArticles) { link('competitions', row.competitionId, '新闻赛事'); link('newsImages', row.coverImageId, '新闻封面'); for (const block of row.body || []) if (block.type === 'image') link('newsImages', block.imageId, '新闻图片') }
@@ -122,7 +140,11 @@ function assetIds(data) {
   const ids = new Set(), add = id => { if (typeof id === 'string' && id.startsWith('cloud://')) ids.add(id) }
   for (const u of data.users) add(u.avatarFileId)
   for (const t of data.teams) add(t.badgeFileId)
-  for (const r of data.registrations) for (const a of r.attachments || []) add(a.fileID)
+  for (const p of data.players) add(p.photoFileId)
+  for (const r of data.registrations) {
+    for (const a of r.attachments || []) add(a.fileID)
+    for (const p of r.players || []) add(p.photoFileId)
+  }
   for (const name of ['registrationFiles', 'newsImages', 'teamBadges', 'matchLiveImages', 'platformImages', 'activityImages']) for (const row of data[name] || []) if (row.status === 'ready') add(row.fileID)
   if (ids.size > MAX_ASSETS) fail('LIMIT_EXCEEDED', '本轮备份最多支持64个最终文件，请先安排分批归档方案。')
   return [...ids].sort()

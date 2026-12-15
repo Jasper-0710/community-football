@@ -15,11 +15,22 @@ const ready=ref(false),loading=ref(false),busy=ref(false),editing=ref(false),unc
 const preparation=ref<RegistrationPreparation|null>(null),record=ref<RegistrationDetail|null>(null),deadline=ref<string|null>(null),drafts=ref<UploadDraft[]>([])
 const {expanded:historyExpanded,loaded:historyLoaded,loading:historyLoading,error:historyError,stale:historyStale,files:historyFiles,cursor:historyCursor,load:loadHistory,toggle:toggleHistory}=useRegistrationFileHistory(record,registrationFileHistory)
 const form=reactive({teamName:'',district:'',project:'',leaderName:'',contactPhone:''})
+const selectedPlayerIds=ref<string[]>([])
 let competitionId='',id='',generation=0,visible=true
 const title=computed(()=>record.value?.competitionName||preparation.value?.competition.name||'球队报名')
 const config=computed(()=>preparation.value?.competition.registrationConfig)
 const projectOptions=computed(()=>['请选择本次参赛项目',...(config.value?.projects||[])])
 const projectIndex=computed(()=>Math.max(0,(config.value?.projects.indexOf(form.project)??-1)+1))
+const playerChoices=computed(()=>[...(preparation.value?.team?.players||[])].sort((a,b)=>a.number-b.number))
+const unavailablePlayers=computed(()=>(record.value?.players||[]).filter(p=>!playerChoices.value.some(current=>current.id===p.id)).length)
+const selectedPlayers=computed(()=>playerChoices.value.filter(p=>selectedPlayerIds.value.includes(p.id)))
+const selectionError=computed(()=>{
+ const min=config.value?.minPlayers||0,max=config.value?.maxPlayers||0,count=selectedPlayerIds.value.length
+ if(!count)return '请选择本次参赛球员。'
+ if(min&&count<min||max&&count>max)return `本赛事要求选择${min}–${max}名球员。`
+ if(selectedPlayers.value.some(p=>!p.birthDate||p.age===undefined))return '所选球员出生日期不完整，请先到“我的球队”补充资料。'
+ return ''
+})
 function selectProject(event:{detail:{value:string|number}}){form.project=config.value?.projects[Number(event.detail.value)-1]||''}
 function inputField(field:keyof RegistrationForm,event:unknown){
  const input=event as {detail?:{value?:unknown};target?:{value?:unknown}}
@@ -30,11 +41,12 @@ function submissionError(message:string){
  error.value=message;uni.showToast({title:message,icon:'none',duration:3000})
  void nextTick(()=>{if(visible&&editing.value)uni.pageScrollTo({selector:'.registration-submit',duration:200})})
 }
-const canSubmit=computed(()=>!!preparation.value?.team&&!!config.value&&preparation.value.uploadsEnabled&&!locked.value&&!busy.value&&!confirming.value&&!uncertain.value)
+const canSubmit=computed(()=>!!preparation.value?.team&&!!config.value&&preparation.value.uploadsEnabled&&!selectionError.value&&!locked.value&&!busy.value&&!confirming.value&&!uncertain.value)
 const submitBlockers=computed(()=>{
  const reasons:string[]=[]
  if(!config.value)reasons.push('赛事报名项目和人数要求尚未设置，请联系赛事工作人员。')
  if(!preparation.value?.uploadsEnabled)reasons.push('报名材料上传暂未开放，当前无法提交报名。请等待赛事工作人员开放后重新读取。')
+ if(selectionError.value)reasons.push(selectionError.value)
  if(locked.value)reasons.push('报名已截止，当前资料已锁定。')
  if(uncertain.value)reasons.push('请先重新读取报名记录，核对上次操作结果。')
  return reasons
@@ -44,7 +56,7 @@ onLoad(q=>{competitionId=q?.competitionId||'';id=q?.id||''})
 function clearPrivateState(){
  generation++;ready.value=false;loading.value=false;busy.value=false;confirming.value=false;submitting.value=false
  editing.value=false;uncertain.value=false;error.value='';notice.value='';locked.value=false
- record.value=null;preparation.value=null;deadline.value=null;drafts.value=[]
+ record.value=null;preparation.value=null;deadline.value=null;drafts.value=[];selectedPlayerIds.value=[]
  Object.assign(form,{teamName:'',district:'',project:'',leaderName:'',contactPhone:''})
 }
 watch(()=>profile.value?.id,userId=>{clearPrivateState();if(userId&&visible)void load()},{flush:'sync'})
@@ -55,8 +67,16 @@ function teamPage(){uni.navigateTo({url:'/pages/team/manage'})}
 function fillForm(){
  const r=record.value,t=preparation.value?.team
  Object.assign(form,r?r.form:{teamName:t?.name||'',district:t?.district||'',project:config.value?.projects.length===1?config.value.projects[0]:'',leaderName:t?.leaderName||'',contactPhone:t?.contactPhone||''})
+ selectedPlayerIds.value=(r?.players||[]).filter(p=>playerChoices.value.some(current=>current.id===p.id)).map(p=>p.id)
  drafts.value=r?r.attachments.map(f=>({requestId:teamRequestId(),id:f.id,path:'',name:f.name,size:f.size,file:f,progress:100,error:'',existing:true})):[]
 }
+function togglePlayer(id:string){if(busy.value||uncertain.value||locked.value||confirming.value)return;selectedPlayerIds.value=selectedPlayerIds.value.includes(id)?selectedPlayerIds.value.filter(value=>value!==id):[...selectedPlayerIds.value,id]}
+function selectAllPlayers(){
+ if(busy.value||uncertain.value||locked.value||confirming.value)return
+ const available=playerChoices.value.filter(p=>(preparation.value?.team?.players||[]).some(current=>current.id===p.id)&&p.birthDate&&p.age!==undefined).map(p=>p.id)
+ selectedPlayerIds.value=[...new Set([...selectedPlayerIds.value,...available])]
+}
+function clearPlayers(){if(!busy.value&&!uncertain.value&&!locked.value&&!confirming.value)selectedPlayerIds.value=[]}
 async function load(){
  if(!profile.value||busy.value||loading.value)return
  const current=++generation;loading.value=true;ready.value=false;error.value='';notice.value='';editing.value=false;preparation.value=null;record.value=null
@@ -91,17 +111,18 @@ async function submit(){
  if(missing.length){submissionError(`请填写${missing.join('、')}。`);return}
  const phone=form.contactPhone.trim()
  if(!/^\+?[0-9][0-9 ()-]{5,29}$/.test(phone)||phone.replace(/\D/g,'').length<7){submissionError('请填写有效的联系方式，手机号或含区号的联系电话。');return}
+ if(selectionError.value){submissionError(selectionError.value);return}
  if(!drafts.value.length){submissionError('请上传至少一份报名材料，再提交审核。');return}
  if(drafts.value.some(d=>d.error)){submissionError('有材料上传失败，请重试上传或移除后重新选择。');return}
  if(drafts.value.some(d=>!d.file)){submissionError('材料尚未上传完成，请等待上传完成后再提交。');return}
  const current=generation;confirming.value=true
  let confirmed=false
  try{
-  confirmed=await new Promise<boolean>((resolve,reject)=>uni.showModal({title:record.value?'确认重新提交':'确认提交报名',content:`${form.teamName} · ${form.project}\n共${drafts.value.length}份材料。提交后等待后台审核${record.value?'，原审核结果将重置':''}。`,confirmText:'确认提交',success:r=>resolve(r.confirm),fail:()=>reject(new Error('无法打开提交确认，请重试。'))}))
+  confirmed=await new Promise<boolean>((resolve,reject)=>uni.showModal({title:record.value?'确认重新提交':'确认提交报名',content:`${form.teamName} · ${form.project}\n参赛球员 ${selectedPlayerIds.value.length} 人，材料 ${drafts.value.length} 份。提交后等待后台审核${record.value?'，原审核结果将重置':''}。`,confirmText:'确认提交',success:r=>resolve(r.confirm),fail:()=>reject(new Error('无法打开提交确认，请重试。'))}))
  }catch(e){if(current===generation&&visible)submissionError(explain(e));return}finally{if(current===generation)confirming.value=false}
  if(current!==generation||!confirmed||busy.value||!visible)return
  busy.value=true;submitting.value=true
- try{const r=await submitRegistration(competitionId,record.value?.version||0,preparation.value!.competition.rulesVersion,teamRequestId(),{...form},drafts.value.map(d=>d.file!.id));if(current!==generation||!visible)return;record.value=r;id=r.id;editing.value=false;notice.value='报名已提交，请等待审核。截止前可修改资料或撤销。';void nextTick(()=>{if(visible)uni.pageScrollTo({scrollTop:0,duration:0})})}catch(e){if(current===generation&&visible){failure(e);submissionError(error.value)}}finally{if(current===generation){busy.value=false;submitting.value=false}}
+ try{const r=await submitRegistration(competitionId,record.value?.version||0,preparation.value!.competition.rulesVersion,teamRequestId(),{...form},drafts.value.map(d=>d.file!.id),selectedPlayerIds.value);if(current!==generation||!visible)return;record.value=r;id=r.id;editing.value=false;notice.value='报名已提交，请等待审核。截止前可修改资料或撤销。';void nextTick(()=>{if(visible)uni.pageScrollTo({scrollTop:0,duration:0})})}catch(e){if(current===generation&&visible){failure(e);submissionError(error.value)}}finally{if(current===generation){busy.value=false;submitting.value=false}}
 }
 async function cancel(){
  if(!record.value||locked.value||busy.value||uncertain.value)return
@@ -112,6 +133,7 @@ async function cancel(){
  try{const result=await cancelRegistration(record.value.id,record.value.version,teamRequestId());if(current!==generation||!visible)return;record.value=result;notice.value='报名已撤销，名额已释放。'}catch(e){if(current===generation&&visible)failure(e)}finally{if(current===generation)busy.value=false}
 }
 async function openFile(fileId:string){if(!record.value||busy.value)return;const current=generation;busy.value=true;error.value='';try{await openRegistrationFile(record.value.id,fileId)}catch(e){if(current===generation&&visible)error.value=explain(e)}finally{if(current===generation)busy.value=false}}
+function openCertificate(playerId:string){if(!record.value||record.value.status!=='approved')return;uni.navigateTo({url:`/pages/registration/card?id=${encodeURIComponent(record.value.id)}&playerId=${encodeURIComponent(playerId)}`})}
 </script>
 <template>
 <AppShell active="tournament" detail live><view class="inner-page registration-page">
@@ -131,6 +153,7 @@ async function openFile(fileId:string){if(!record.value||busy.value)return;const
   <view v-if="record.status==='rejected'" class="registration-review rejected"><text class="h3">需要补充或修改材料</text><text>{{ record.review?.reason }}</text></view>
   <view v-else class="registration-review" :class="record.status"><text>{{ record.status==='pending'?'材料已送达，等待赛事管理员审核。':record.status==='approved'?'报名审核已通过，请关注后续赛程安排。':'本次报名已撤销，球队名额已释放。' }}</text></view>
   <view class="registration-facts"><view><text>领队姓名</text><text>{{ record.form.leaderName }}</text></view><view><text>联系方式</text><text>{{ record.form.contactPhone }}</text></view><view><text>提交时间</text><text>{{ competitionTime(record.submittedAt) }}</text></view><view><text>报名截止</text><text>{{ competitionTime(deadline) }}</text></view></view>
+  <view v-if="record.players.length" class="registration-materials registration-player-snapshot"><text class="h3">参赛名单 · {{ record.players.length }}人</text><view v-for="p in record.players" :key="p.id" class="registration-file"><view class="managed-player-number">{{ p.number }}</view><view class="file-copy"><text>{{ p.name }}</text><text class="muted">{{ p.position==='goalkeeper'?'门将':p.position==='defender'?'后卫':p.position==='midfielder'?'中场':'前锋' }} · {{ p.age }}岁 · 身份证 {{ p.idNumber?`${p.idNumber.slice(0,3)}***********${p.idNumber.slice(-4)}`:'未填写' }}</text></view><button v-if="record.status==='approved'" class="ui-button text-button" :disabled="busy" @click="openCertificate(p.id)">参赛证</button></view></view>
   <view class="registration-materials"><text class="h3">已提交材料 · {{ record.attachments.length }}份</text><view v-for="f in record.attachments" :key="f.id" class="registration-file"><view class="file-symbol">{{ f.extension.toUpperCase() }}</view><view class="file-copy"><text>{{ f.name }}</text><text class="muted">{{ fileSize(f.size) }}</text></view><button class="ui-button text-button" :disabled="busy" @click="openFile(f.id)">查看</button></view></view>
   <text v-if="locked" class="info-note">报名已截止，资料修改与撤销已锁定。</text><view v-else class="registration-footer"><text class="muted">修改资料后须重新审核；撤销会释放名额。</text><view><button class="ui-button outline-button" :disabled="busy||uncertain" @click="edit">{{ ['rejected','cancelled'].includes(record.status)?'重新报名':'修改报名资料' }}</button><button v-if="record.status!=='cancelled'" class="ui-button text-button danger-text" :disabled="busy||uncertain" @click="cancel">撤销报名</button></view></view>
  </view>
@@ -146,7 +169,7 @@ async function openFile(fileId:string){if(!record.value||busy.value)return;const
   </template>
  </view>
  <template v-if="editing&&preparation?.team">
- <view class="panel registration-rules"><text class="h3">本赛事报名须知</text><view v-if="config" class="registration-rule-grid"><view><text class="fact-label">球队名额</text><text>{{ config.teamLimit===null?'不限额':`共${config.teamLimit}队 · 已占${preparation.competition.registrationStats.occupied}队` }}</text></view><view><text class="fact-label">每队参赛人数</text><text>{{ config.minPlayers }}–{{ config.maxPlayers }}人</text></view></view><text class="muted">截止：{{ competitionTime(deadline) }}（北京时间）</text><text class="muted">请在材料中提供完整参赛名单。人数由管理员审核材料时核对。</text><text v-if="!config" class="info-note">赛事报名安排尚未完善，请稍后再试。</text><text v-if="!preparation.uploadsEnabled" class="info-note">报名材料上传暂未开放，暂时无法提交报名。</text><text v-if="locked" class="info-note">报名已截止，当前资料已锁定。</text></view>
+ <view class="panel registration-rules"><text class="h3">本赛事报名须知</text><view v-if="config" class="registration-rule-grid"><view><text class="fact-label">球队名额</text><text>{{ config.teamLimit===null?'不限额':`共${config.teamLimit}队 · 已占${preparation.competition.registrationStats.occupied}队` }}</text></view><view><text class="fact-label">每队参赛人数</text><text>{{ config.minPlayers }}–{{ config.maxPlayers }}人</text></view></view><text class="muted">截止：{{ competitionTime(deadline) }}（北京时间）</text><text class="muted">请选择本队有效球员，系统校验名单人数，管理员核对参赛资格与材料。</text><text v-if="!config" class="info-note">赛事报名安排尚未完善，请稍后再试。</text><text v-if="!preparation.uploadsEnabled" class="info-note">报名材料上传暂未开放，暂时无法提交报名。</text><text v-if="locked" class="info-note">报名已截止，当前资料已锁定。</text></view>
  <view class="panel registration-form">
   <view class="info-section-heading"><text class="info-section-number">01</text><view><text class="h2">球队与报名项目</text><text class="section-subtitle">以下为本次报名资料，带 * 的内容为必填</text></view></view>
   <label class="team-field-label" for="registration-team">球队名 *</label><input id="registration-team" class="team-input" :value="form.teamName" @input="inputField('teamName',$event)" @blur="inputField('teamName',$event)" @confirm="inputField('teamName',$event)" :disabled="busy||uncertain||locked" maxlength="40" placeholder="填写球队全称" aria-label="报名球队名"/>
@@ -157,7 +180,14 @@ async function openFile(fileId:string){if(!record.value||busy.value)return;const
    <label class="team-field-label" for="registration-phone">联系方式 *</label><input id="registration-phone" class="team-input" :value="form.contactPhone" @input="inputField('contactPhone',$event)" @blur="inputField('contactPhone',$event)" @confirm="inputField('contactPhone',$event)" :disabled="busy||uncertain||locked" maxlength="30" placeholder="手机号或含区号的联系电话" aria-label="报名联系方式"/>
   </view>
  </view>
- <view class="panel registration-materials"><view class="info-section-heading"><text class="info-section-number">03</text><view><text class="h2">报名材料 *</text><text class="section-subtitle">上传参赛名单及赛事要求的证明材料</text></view></view><text class="muted">PDF、JPG、PNG、Word（DOCX）、Excel（XLSX）；最多5份，每份不超过10MB。</text>
+ <view class="panel registration-player-select"><view class="section-heading"><view><text class="h2">03 选择参赛球员</text><text class="section-subtitle">按赛事开始日计算年龄；名单提交后保存为本次报名快照。</text></view><view class="player-selection-tools"><button class="ui-button text-button" :disabled="busy||uncertain||locked||confirming||!preparation.team.players.length" @click="selectAllPlayers">全选</button><button class="ui-button text-button" :disabled="busy||uncertain||locked||confirming||!selectedPlayerIds.length" @click="clearPlayers">清空</button></view></view>
+  <text v-if="unavailablePlayers" class="info-note">原名单有 {{ unavailablePlayers }} 名球员已不在本队有效名单中，重新提交时已取消选择；原报名快照仍保留。</text>
+  <text class="muted">当前选择 {{ selectedPlayerIds.length }} 人{{ config?`，赛事要求 ${config.minPlayers}–${config.maxPlayers} 人`:'' }}。身份证与照片仅授权领队和后台查看。</text>
+  <view v-if="!playerChoices.length" class="info-note">球队名单为空，请先到“我的球队”添加球员。</view>
+  <view v-for="p in playerChoices" :key="p.id" class="registration-player-option" :class="{selected:selectedPlayerIds.includes(p.id)}" @click="togglePlayer(p.id)"><checkbox :checked="selectedPlayerIds.includes(p.id)" :disabled="busy||uncertain||locked" color="#17674c"/><image v-if="p.photoUrl" class="registration-player-photo" :src="p.photoUrl" mode="aspectFill" :alt="p.name+'的个人照片'"/><view v-else class="registration-player-photo registration-player-photo-empty">{{ p.number }}</view><view class="registration-player-copy"><text class="h3">{{ p.name }} · {{ p.number }}号</text><text class="muted">{{ p.position==='goalkeeper'?'门将':p.position==='defender'?'后卫':p.position==='midfielder'?'中场':'前锋' }}<template v-if="p.age!==undefined"> · {{ p.age }}岁</template></text><text v-if="!p.birthDate" class="danger-text">缺少出生日期，请先补全球员资料</text><text v-else class="muted">{{ p.gender==='male'?'男':p.gender==='female'?'女':'未填写性别' }} · {{ p.birthDate }}</text></view></view>
+  <text v-if="selectionError" class="danger-text">{{ selectionError }}</text>
+ </view>
+ <view class="panel registration-materials"><view class="info-section-heading"><text class="info-section-number">04</text><view><text class="h2">报名材料 *</text><text class="section-subtitle">上传赛事要求的证明材料</text></view></view><text class="muted">PDF、JPG、PNG、Word（DOCX）、Excel（XLSX）；最多5份，每份不超过10MB。</text>
   <view v-for="d in drafts" :key="d.requestId" class="registration-file upload-file"><view class="file-symbol">{{ d.name.split('.').pop()?.toUpperCase() }}</view><view class="file-copy"><text>{{ d.name }}</text><text class="muted">{{ fileSize(d.size) }} · {{ d.file?'上传完成':`${d.progress}%` }}</text><progress v-if="!d.file&&!d.error" :percent="d.progress" activeColor="#17674c" stroke-width="4"/><text v-if="d.error" class="danger-text">{{ d.error }}</text><button v-if="d.error" class="ui-button text-button" :disabled="busy||locked" @click="retry(d)">重试上传</button></view><button class="ui-button text-button" :disabled="busy||uncertain||locked" @click="remove(d)">移除</button></view>
   <text v-if="!preparation.uploadsEnabled" class="info-note" role="status">材料上传暂未开放，选择材料按钮暂不可用。请等待赛事工作人员开放后重新读取。</text>
   <button class="ui-button outline-button upload-material-button" :disabled="busy||uncertain||locked||!preparation.uploadsEnabled||drafts.length>=5" @click="choose">{{ busy?'正在处理材料…':`＋ 选择报名材料（${drafts.length}/5）` }}</button>

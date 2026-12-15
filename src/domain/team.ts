@@ -5,8 +5,10 @@ export const playerPositions = [
 ] as const
 export type PlayerPosition = typeof playerPositions[number]['value']
 export interface TeamForm { name:string; district:string; description:string; contactPhone:string }
-export interface PlayerForm { name:string; number:number; position:PlayerPosition }
-export interface TeamPlayer extends PlayerForm { id:string }
+export type PlayerGender='male'|'female'|'unspecified'
+export interface PlayerProfileForm { gender:PlayerGender; birthDate:string; idNumber:string; photoData?:string; photoMime?:'image/jpeg'|'image/png'; removePhoto?:boolean }
+export interface PlayerForm extends PlayerProfileForm { name:string; number:number; position:PlayerPosition }
+export interface TeamPlayer extends Omit<PlayerForm,'photoData'|'photoMime'|'removePhoto'> { id:string; photoUrl:string }
 export interface TeamSummary extends TeamForm {
   status:'active'|'dissolved'; dissolvedAt:string|null
   id:string; version:number; playerCount:number; badgeId:string; hasBadge:boolean; badgeUploadEnabled:boolean; badgeUrl:string; createdAt:string; updatedAt:string
@@ -46,7 +48,9 @@ export function parseManagedTeam(v:unknown):ManagedTeam {
   const players=v.players.map((p:any):TeamPlayer=>{
     if(!object(p)||typeof p.id!=='string'||!/^p_[a-f0-9]{32}$/.test(p.id)||ids.has(p.id)||typeof p.name!=='string'||!p.name.trim()
       ||!Number.isInteger(p.number)||p.number<1||p.number>99||numbers.has(p.number)||!playerPositions.some(o=>o.value===p.position))return invalid()
-    ids.add(p.id);numbers.add(p.number);return {id:p.id,name:p.name,number:p.number,position:p.position}
+    const gender=p.gender??'unspecified',birthDate=p.birthDate??'',idNumber=p.idNumber??'',photoUrl=p.photoUrl??''
+    if(!['male','female','unspecified'].includes(gender)||typeof birthDate!=='string'||birthDate!==''&&!/^\d{4}-\d{2}-\d{2}$/.test(birthDate)||typeof idNumber!=='string'||idNumber.length>18||typeof photoUrl!=='string'||photoUrl!==''&&!safeBadgeUrl(photoUrl))return invalid()
+    ids.add(p.id);numbers.add(p.number);return {id:p.id,name:p.name,number:p.number,position:p.position,gender,birthDate,idNumber,photoUrl}
   })
   return {...summary,leaderNickname:v.leaderNickname,players}
 }

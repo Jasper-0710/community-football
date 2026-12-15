@@ -4,6 +4,8 @@ const TEAM=/^t_[a-f0-9]{64}$/, PLAYER=/^p_[a-f0-9]{32}$/, USER=/^[a-f0-9]{64}$/,
 const APP_ID='wx3230f06c755cef3a'
 const DISTRICTS=['黄浦区','徐汇区','长宁区','静安区','普陀区','虹口区','杨浦区','浦东新区','闵行区','宝山区','嘉定区','金山区','松江区','青浦区','奉贤区','崇明区']
 const POSITIONS=['goalkeeper','defender','midfielder','forward']
+const GENDERS=['male','female','unspecified']
+const ID_WEIGHTS=[7,9,10,5,8,4,2,1,6,3,7,9,10,5,8,4,2],ID_MAP='10X98765432'
 class TeamError extends Error {constructor(code,message){super(message);this.code=code}}
 function fail(code,message){throw new TeamError(code,message)}
 function fields(v,keys){if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>!keys.includes(k)))fail('INVALID_ARGUMENT','请求包含不支持的字段。')}
@@ -19,9 +21,23 @@ function teamForm(v){
  return form
 }
 function playerForm(v){
- fields(v,['name','number','position']);const p={name:text(v.name,'球员姓名',30),number:v.number,position:v.position}
+ fields(v,['name','number','position','gender','birthDate','idNumber']);const p={name:text(v.name,'球员姓名',30),number:v.number,position:v.position}
  if(!Number.isInteger(p.number)||p.number<1||p.number>99)fail('INVALID_ARGUMENT','球衣号码须为1–99的整数。')
- if(!POSITIONS.includes(p.position))fail('INVALID_ARGUMENT','请选择球员位置。');return p
+ if(!POSITIONS.includes(p.position))fail('INVALID_ARGUMENT','请选择球员位置。')
+ if(Object.hasOwn(v,'gender')||Object.hasOwn(v,'birthDate')||Object.hasOwn(v,'idNumber')){
+  if(['gender','birthDate','idNumber'].some(key=>Object.hasOwn(v,key)&&typeof v[key]!=='string'))fail('INVALID_ARGUMENT','球员私密资料格式不正确。')
+  const gender=v.gender||'unspecified',birthDate=v.birthDate||'',idNumber=(v.idNumber||'').trim().toUpperCase()
+  if(!GENDERS.includes(gender))fail('INVALID_ARGUMENT','请选择球员性别。')
+  const validDate=value=>{if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const date=new Date(`${value}T00:00:00.000Z`);return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value}
+  if(birthDate&&(!validDate(birthDate)||birthDate>new Date().toISOString().slice(0,10)))fail('INVALID_ARGUMENT','出生日期无效。')
+  if(idNumber){
+   if(!/^\d{17}[\dX]$/.test(idNumber)||!validDate(`${idNumber.slice(6,10)}-${idNumber.slice(10,12)}-${idNumber.slice(12,14)}`))fail('INVALID_ARGUMENT','身份证号码格式不正确。')
+   const sum=ID_WEIGHTS.reduce((n,w,i)=>n+Number(idNumber[i])*w,0)
+   if(ID_MAP[sum%11]!==idNumber[17]||birthDate&&birthDate!==`${idNumber.slice(6,10)}-${idNumber.slice(10,12)}-${idNumber.slice(12,14)}`)fail('INVALID_ARGUMENT','身份证号码校验失败，或与出生日期不一致。')
+  }
+  Object.assign(p,{gender,birthDate,idNumber})
+ }
+ return p
 }
 const digest=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex')
 const realUser=u=>!!u&&u.appId===APP_ID&&typeof u.openId==='string'&&!!u.openId&&u._id===createHash('sha256').update(`${APP_ID}:${u.openId}`).digest('hex')

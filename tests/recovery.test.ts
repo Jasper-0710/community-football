@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import {createRequire} from 'node:module'
 const require=createRequire(import.meta.url)
 const {createRecoveryService}=require('../cloudfunctions/adminAuth/recovery')
-const {createRecoveryGuard,withRecoveryLock}=require('../cloudfunctions/adminAuth/recovery-guard')
+const {createRecoveryControl,createRecoveryGuard,withRecoveryLock,CONTROL_TRANSACTION_RETRIES,CONTROL_CONFLICT_RETRIES}=require('../cloudfunctions/adminAuth/recovery-guard')
 const M=require('../cloudfunctions/adminAuth/recovery-model')
 const {createRecoveryMemory}=require('./helpers/recovery-store.cjs')
 const token='a'.repeat(64),cid='c_'+'1'.repeat(32),mid='m_'+'1'.repeat(32),tid='t_'+'1'.repeat(64),pid='p_'+'1'.repeat(32),uid='1'.repeat(64)
@@ -23,6 +23,42 @@ function fixture(){
  const preview=async(b:any)=>{const r=await call('backup.preview',{id:b.id,digest:b.digest});assert.equal(r.ok,true,JSON.stringify(r));return r.plan}
  return{...f,put,call,create,preview,service,setReady(v:boolean){ready=v},advance(ms:number){now+=ms},now:()=>now}
 }
+test('D13 recovery-control transactions retry contention with backoff without rerunning guarded business work',async()=>{
+ function database(conflicts:number){
+  let committed:any={},remaining=conflicts
+  const attempts:number[]=[]
+  const makeTransaction=(draft:any)=>({collection(name:string){return{doc(id:string){return{
+   async get(){return{data:draft[name]?.[id]}},
+   async set({data}:any){draft[name]||={};draft[name][id]={_id:id,...data}},
+  }}}}})
+  return{
+   attempts,
+   snapshot:()=>committed,
+   value:{async runTransaction(callback:(tx:any)=>Promise<any>,retries:number){
+    attempts.push(retries)
+    for(let count=0;count<=retries;count++){
+     const draft=structuredClone(committed),result=await callback(makeTransaction(draft))
+     if(remaining>0){remaining--;if(count===retries)throw Object.assign(new Error('transaction conflict'),{code:'DATABASE_TRANSACTION_CONFLICT'});continue}
+     committed=draft;return result
+    }
+    throw Object.assign(new Error('transaction conflict'),{code:'DATABASE_TRANSACTION_CONFLICT'})
+   }}
+  }
+ }
+ assert.equal(CONTROL_TRANSACTION_RETRIES,3);assert.equal(CONTROL_CONFLICT_RETRIES,7)
+ const waits:number[]=[],transient=database(5),control=createRecoveryControl(transient.value,()=>1000,async ms=>{waits.push(ms)},()=>0),guard=createRecoveryGuard({control,now:()=>1000,logger:{error(){}}})
+ let businessCalls=0
+ const result=await guard({action:'activities.images.start'},async()=>{businessCalls++;return{ok:true}})
+ assert.deepEqual(result,{ok:true});assert.equal(businessCalls,1);assert.deepEqual(transient.attempts,[3,3,3]);assert.deepEqual(waits,[50])
+ assert.deepEqual(transient.snapshot().platformSettings.recovery_control.leases,[])
+
+ const failedWaits:number[]=[],exhausted=database(99),failedControl=createRecoveryControl(exhausted.value,()=>1000,async ms=>{failedWaits.push(ms)},()=>0),logs:any[]=[]
+ const failedGuard=createRecoveryGuard({control:failedControl,now:()=>1000,logger:{error(...args:any[]){logs.push(args)}}})
+ let failedBusinessCalls=0
+ const failure=await failedGuard({action:'activities.images.finish'},async()=>{failedBusinessCalls++;return{ok:true}})
+ assert.equal(failure.error.code,'SERVICE_UNAVAILABLE');assert.equal(failedBusinessCalls,0);assert.deepEqual(exhausted.attempts,Array(8).fill(3));assert.deepEqual(failedWaits,[50,100,200,400,800,1600,1600])
+ assert.deepEqual(logs[0],['[recovery] guarded operation unavailable',{phase:'admission',code:'DATABASE_TRANSACTION_CONFLICT'}])
+})
 test('D13 export freezes all business collections (including platform images), private final files and canonical chunk digest; excludes auth and recovery metadata',async()=>{
  const f=fixture(),asset=await f.storage.upload('users/avatar.png',Buffer.from('avatar'))
  f.collections.users.get(uid).avatarFileId=asset
@@ -33,6 +69,30 @@ test('D13 export freezes all business collections (including platform images), p
  assert.equal(M.digest(bytes),backup.digest);assert.equal(JSON.parse(bytes.toString()).id,backup.id)
  assert.equal((await f.call('backup.chunk',{id:backup.id,digest:backup.digest,index:99})).error.code,'INVALID_ARGUMENT')
  assert.equal((await f.call('backup.create',{requestId:'1'.repeat(32)})).backup.id,backup.id);assert.equal((await f.store.history()).length,1)
+})
+test('S2-06 player photos are included in a backup and restored with the private player record',async()=>{
+ const f=fixture(),id=await f.storage.upload(`player-photos/${uid}/${pid}/${'a'.repeat(48)}.jpg`,Buffer.from('private-player-photo'))
+ f.collections.players.get(pid).photoFileId=id
+ const backup=await f.create(),manifest=await f.store.read(M.backupKey(backup.id)),payload=JSON.parse((await f.storage.download(manifest.fileID)).toString())
+ assert.deepEqual(payload.assets.map((asset:any)=>asset.fileID),[id])
+ f.files.delete(id)
+ const plan=await f.preview(backup),result=await f.call('backup.apply',{planId:plan.id,confirmation:plan.confirmation})
+ assert.equal(result.ok,true,JSON.stringify(result));assert.equal((await f.storage.download(id)).toString(),'private-player-photo')
+ const broken=structuredClone(payload.collections);broken.players[0].photoFileId='cloud://recovery-test/player-photos/foreign/p_bad/photo.png'
+ assert.throws(()=>M.validateData(broken),/球员照片引用无效/)
+})
+test('S2-06 backup retains a historical registration photo after the current player photo changes',async()=>{
+ const f=fixture(),old=await f.storage.upload(`player-photos/${uid}/${pid}/${'b'.repeat(48)}.jpg`,Buffer.from('old-photo'))
+ const latest=await f.storage.upload(`player-photos/${uid}/${pid}/${'c'.repeat(48)}.jpg`,Buffer.from('new-photo'))
+ f.collections.players.get(pid).photoFileId=latest
+ f.put('registrations',{_id:'r_'+'a'.repeat(64),competitionId:cid,teamId:tid,ownerUserId:uid,players:[{id:pid,photoFileId:old}]})
+ const backup=await f.create(),manifest=await f.store.read(M.backupKey(backup.id)),payload=JSON.parse((await f.storage.download(manifest.fileID)).toString())
+ assert.deepEqual(payload.assets.map((asset:any)=>asset.fileID).sort(),[old,latest].sort())
+ f.files.delete(old)
+ const plan=await f.preview(backup),restored=await f.call('backup.apply',{planId:plan.id,confirmation:plan.confirmation})
+ assert.equal(restored.ok,true,JSON.stringify(restored));assert.equal((await f.storage.download(old)).toString(),'old-photo')
+ const broken=structuredClone(payload.collections);broken.registrations[0].players[0].id='p_'+'2'.repeat(32)
+ assert.throws(()=>M.validateData(broken),/报名球员/)
 })
 test('D13 permissions, readiness and explicit deployment flag reject before touching business data',async()=>{
  const f=fixture(),before=await f.store.snapshot()

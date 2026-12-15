@@ -21,6 +21,28 @@ test('team creation atomically grants leader role, ownership and one team; exact
  assert.equal((await s.create({requestId:'c'.repeat(32)})).error.code,'ALREADY_EXISTS');assert.equal((await s.create({form:{...form,name:'改名字重试'}})).error.code,'ALREADY_EXISTS')
 })
 test('parallel different create requests still allow only one team',async()=>{const s=fixture();const r=await Promise.all([s.create(),s.create({requestId:'c'.repeat(32)})]);assert.equal(r.filter(x=>x.ok).length,1);assert.equal(r.filter(x=>x.error?.code==='ALREADY_EXISTS').length,1)})
+test('S2-06 owner and admin roster reads work with one in-flight operation per cloud transaction',async()=>{
+ const s=fixture(),created=await s.create(),team=s.read('teams',created.team.id)
+ const roster=Array.from({length:8},(_,i)=>({id:'p_'+(i+1).toString(16).padStart(32,'0'),name:'云端资料球员'+i,number:i+1,position:'midfielder'}))
+ for(const p of roster)s.seed('players',p.id,{...p,teamId:team._id,status:'active',gender:'male',birthDate:'2000-01-01',idNumber:'',photoFileId:''})
+ s.seed('teams',team._id,{...team,roster})
+ const before=structuredClone([...s.records])
+ const transaction=(callback:any)=>s.store.transaction((tx:any)=>{
+  let reading=false
+  return callback({...tx,get:async(collection:string,id:string)=>{
+   if(reading)throw new Error('Concurrent transaction operation')
+   reading=true
+   try{await new Promise(resolve=>setImmediate(resolve));return await tx.get(collection,id)}finally{reading=false}
+  }})
+ })
+ const owner=createTeamService({store:{...s.store,transaction},context:()=>({OPENID:'owner-a',APPID:APP_ID}),logger:{error(){}}})
+ const admin=createAdminTeamService({store:{...s.adminStore,transaction},authorize:async()=>({ok:true,admin:{username:'admin'}}),logger:{error(){}}})
+ for(const result of [await owner({action:'mine'}),await admin({action:'teams.getAdmin',id:team._id})]){
+  assert.equal(result.ok,true);assert.equal(result.team.players.length,8)
+  assert.ok(result.team.players.every((p:any)=>p.birthDate==='2000-01-01'&&p.gender==='male'))
+ }
+ assert.deepEqual([...s.records],before)
+})
 test('partial storage failures roll back team, binding and user role together',async()=>{const s=fixture();s.failures.failAfter=2;assert.equal((await s.create()).error.code,'SERVICE_UNAVAILABLE');assert.equal(s.read('users',s.uid).role,'user');assert.equal(s.read('leaderTeamBindings',s.uid),null);assert.equal([...s.records.keys()].filter(x=>x.startsWith('teams/')).length,0)})
 test('trusted WeChat identity is required and client identity/role/badge injection is rejected',async()=>{
  const s=fixture();for(const handle of [s.handler('',APP_ID),s.handler('owner-a','other-app'),s.handler('unregistered')])assert.equal((await handle({action:'create',requestId,form})).error.code,'AUTH_REQUIRED')
@@ -60,6 +82,50 @@ test('player create/update is retry safe and same-team jersey numbers stay uniqu
  const ids=['c','d'].map(c=>'p_'+c.repeat(32));const concurrent=await Promise.all(ids.map(id=>s.service({action:'savePlayer',id,expectedVersion:2,form:{...player,number:9}})));assert.equal(concurrent.filter(r=>r.ok).length,1);assert.equal(concurrent.filter(r=>r.error?.code==='CONFLICT').length,1)
  assert.equal((await s.service({action:'savePlayer',id:'p_'+'e'.repeat(32),expectedVersion:3,form:{...player,number:9}})).error.code,'NUMBER_IN_USE')
  const edited=await s.service({action:'savePlayer',id:pid,expectedVersion:3,form:{...player,number:11,name:'更新球员'}});assert.equal(edited.team.players.find((p:any)=>p.id===pid).number,11);assert.equal(s.read('players',pid).number,11)
+})
+test('S2-06 keeps player identity private, preserves history photos and never deletes a committed photo after a lost receipt',async()=>{
+ const s=fixture(),objects=new Map<string,Buffer>(),removed:string[]=[]
+ const storage={async prepare(path:string){return `cloud://test-env/${path}`},async upload(path:string,bytes:Buffer){const id=`cloud://test-env/${path}`;objects.set(id,Buffer.from(bytes));return id},async link(id:string){return `https://files.example.test/${encodeURIComponent(id)}`},async remove(ids:string[]){removed.push(...ids);for(const id of ids)objects.delete(id);return ids}}
+ const owner=createTeamService({store:s.store,context:()=>({OPENID:'owner-a',APPID:APP_ID}),storage,logger:{error(){}}})
+ const created=await owner({action:'create',requestId,form})
+ const jpeg=Buffer.alloc(24,0);jpeg.set([0xff,0xd8,0xff],0)
+ const privateForm={...player,gender:'male',birthDate:'2000-01-01',idNumber:'110101200001010010',photoData:jpeg.toString('base64'),photoMime:'image/jpeg'}
+ const saved=await owner({action:'savePlayer',id:pid,expectedVersion:created.team.version,form:privateForm})
+ assert.equal(saved.ok,true);assert.equal(saved.team.players[0].birthDate,privateForm.birthDate);assert.equal(saved.team.players[0].idNumber,privateForm.idNumber);assert.match(saved.team.players[0].photoUrl,/^https:/)
+ const storedTeam=s.read('teams',created.team.id),storedPlayer=s.read('players',pid)
+ assert.deepEqual(Object.keys(storedTeam.roster[0]).sort(),['id','name','number','position'])
+ assert.equal(storedPlayer.idNumber,privateForm.idNumber);assert.equal(objects.size,1)
+ assert.equal((await s.handler('owner-b')({action:'mine'})).team,null)
+ const admin=createAdminTeamService({store:s.adminStore,storage,authorize:async()=>({ok:true}),logger:{error(){}}})
+ assert.equal((await admin({action:'teams.getAdmin',id:created.team.id})).team.players[0].idNumber,privateForm.idNumber)
+ const retry=await owner({action:'savePlayer',id:pid,expectedVersion:created.team.version,form:privateForm})
+ assert.equal(retry.ok,true);assert.equal(objects.size,1,'an exact retry must not upload another object')
+ const original=storedPlayer.photoFileId
+ jpeg[10]=1
+ const changed=await owner({action:'savePlayer',id:pid,expectedVersion:s.read('teams',created.team.id).version,form:{...privateForm,photoData:jpeg.toString('base64')}})
+ assert.equal(changed.ok,true);assert.equal(objects.size,2);assert.equal(objects.has(original),true,'prior registration snapshots still need the old photo')
+ const cleared=await owner({action:'savePlayer',id:pid,expectedVersion:changed.team.version,form:{...player,gender:'male',birthDate:'2000-01-01',idNumber:privateForm.idNumber,removePhoto:true}})
+ assert.equal(cleared.ok,true);assert.equal(objects.size,2);assert.equal(s.read('players',pid).photoFileId,'')
+ const unknown=createTeamService({store:s.store,context:()=>({OPENID:'not-registered',APPID:APP_ID}),storage,logger:{error(){}}})
+ assert.equal((await unknown({action:'savePlayer',id:pid,expectedVersion:cleared.team.version,form:privateForm})).error.code,'AUTH_REQUIRED');assert.equal(objects.size,2)
+ let loseReceipt=true
+ const ambiguous=createTeamService({store:{transaction:async(callback:any)=>{const value=await s.store.transaction(callback);if(loseReceipt&&s.read('players','p_'+'c'.repeat(32))){loseReceipt=false;throw Error('committed but receipt lost')}return value}},context:()=>({OPENID:'owner-a',APPID:APP_ID}),storage,logger:{error(){}}})
+ const uncertain=await ambiguous({action:'savePlayer',id:'p_'+'c'.repeat(32),expectedVersion:cleared.team.version,form:{...privateForm,number:11}})
+ assert.equal(uncertain.error.code,'SERVICE_UNAVAILABLE');assert.equal(objects.has(s.read('players','p_'+'c'.repeat(32)).photoFileId),true)
+ assert.equal(removed.length,0)
+ const failedUpload=createTeamService({store:s.store,context:()=>({OPENID:'owner-a',APPID:APP_ID}),storage:{...storage,async upload(path:string,bytes:Buffer){await storage.upload(path,bytes);throw Error('upload interrupted')}},logger:{error(){}}})
+ const before=objects.size
+ const failed=await failedUpload({action:'savePlayer',id:'p_'+'d'.repeat(32),expectedVersion:s.read('teams',created.team.id).version,form:{...privateForm,number:12}})
+ assert.equal(failed.error.code,'SERVICE_UNAVAILABLE');assert.equal(objects.size,before);assert.equal(removed.length,1)
+
+})
+test('S2-06 legacy owner requests preserve private fields maintained by the updated app',async()=>{
+ const s=fixture();await s.create()
+ const saved=await s.service({action:'savePlayer',id:pid,expectedVersion:1,form:{...player,gender:'male',birthDate:'2000-01-01',idNumber:'110101200001010010'}})
+ const request={action:'savePlayer',id:pid,expectedVersion:saved.team.version,form:{...player,name:'旧版只改姓名'}}
+ const updated=await s.service(request)
+ assert.equal(updated.ok,true);assert.equal(updated.team.players[0].birthDate,'2000-01-01');assert.equal(updated.team.players[0].idNumber,'110101200001010010')
+ assert.deepEqual(await s.service(request),updated)
 })
 test('players cannot be edited or removed by another leader even with a known player ID',async()=>{
  const s=fixture();await s.create();await s.service({action:'savePlayer',id:pid,expectedVersion:1,form:player});const other=s.handler('owner-b');await other({action:'create',requestId,form})
