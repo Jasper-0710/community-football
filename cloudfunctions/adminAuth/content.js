@@ -1,4 +1,5 @@
 'use strict'
+const { isActive, isPublicCompetition } = require('./record-visibility')
 
 const { createHash } = require('node:crypto')
 const { KINDS, normalize, rankSearch, compare } = require('./search-engine')
@@ -65,10 +66,10 @@ function page(rows, cursor, scope) {
 function publicTeam(record) { return { id: record._id, name: record.name, district: record.district, description: record.description || '', players: (record.roster || []).map(player => ({ id: player.id, name: player.name, number: player.number, position: player.position })).sort((a, b) => a.number - b.number) } }
 async function catalog(store, publicOnly) {
   const [competitions, allTeams, allMatches, news, registrations] = await Promise.all(['competitions', 'teams', 'matches', 'newsArticles', 'registrations'].map(collection => store.scan(collection)))
-  const visible = new Set(competitions.filter(c => c.displayEnabled === true).map(c => c._id))
+  const visible = new Set(competitions.filter(isPublicCompetition).map(c => c._id))
   const approved = new Set(registrations.filter(r => r.status === 'approved' && visible.has(r.competitionId)).map(r => r.teamId))
   const teams = allTeams.filter(t => !publicOnly || t.status !== 'dissolved' && approved.has(t._id))
-  const matches = allMatches.filter(m => !publicOnly || visible.has(m.competitionId) && ['scheduled', 'postponed', 'live', 'finished'].includes(m.status))
+  const matches = allMatches.filter(m => m.deletedAt == null && (!publicOnly || isActive(m) && visible.has(m.competitionId) && ['scheduled', 'postponed', 'live', 'finished'].includes(m.status)))
   const articles = news.filter(n => !n.deletedAt && (!publicOnly || n.status === 'published' && (!n.competitionId || visible.has(n.competitionId))))
   return { competitions, teams, matches, articles, allTeams }
 }
@@ -111,7 +112,6 @@ function createContentService({ store, storage, authorize, now = Date.now, logge
         fields(event, [...base, ...(action === 'news.create' ? ['requestId', 'form'] : action === 'news.update' ? ['id', 'expectedVersion', 'form'] : ['id', 'expectedVersion'])])
         if (action === 'news.create' ? typeof event.requestId !== 'string' || !/^[a-f0-9]{32}$/.test(event.requestId) : typeof event.id !== 'string' || !NEWS_ID.test(event.id) || !Number.isSafeInteger(event.expectedVersion) || event.expectedVersion < 1) fail('INVALID_ARGUMENT', '记录标识或版本无效，请重新读取。')
         const form = action === 'news.delete' ? null : validateNewsForm(event.form)
-        if (form?.competitionId && !await store.read('competitions', form.competitionId)) fail('INVALID_ARGUMENT', '关联赛事不存在。')
         const id = action === 'news.create' ? `n_${event.requestId}` : event.id
         const fingerprint = form ? createHash('sha256').update(JSON.stringify(form)).digest('hex') : null
         const result = await store.transaction(id, async (record, save, tx) => {
@@ -121,6 +121,12 @@ function createContentService({ store, storage, authorize, now = Date.now, logge
           }
           if (action !== 'news.create' && (!record || record.deletedAt)) fail('NOT_FOUND', '内容不存在或已删除。')
           if (record && record.version !== event.expectedVersion) fail('CONFLICT', '内容已被修改，请重新读取后编辑。')
+          if (form?.competitionId) {
+            const competition = tx ? await tx.get('competitions', form.competitionId) : await store.read('competitions', form.competitionId)
+            if (!competition || competition.deletedAt != null || !isActive(competition) && form.competitionId !== record?.competitionId) fail('INVALID_ARGUMENT', '关联赛事不存在或已归档。')
+            // Serialize creation of a new reference with soft deletion.
+            if (tx && form.competitionId !== record?.competitionId) await tx.set('competitions', competition._id, { ...competition, referenceMutationVersion: (competition.referenceMutationVersion || 0) + 1 })
+          }
           const time = now()
           const updated = { ...record, ...form, coverImageId:form?.coverImageId || (action === 'news.delete' ? record.coverImageId : null) || null, _id: id, version: record ? record.version + 1 : 1, createdAt: record?.createdAt ?? time, updatedAt: time, publishedAt: form?.status === 'published' ? record?.publishedAt ?? time : record?.publishedAt ?? null, deletedAt: action === 'news.delete' ? time : null, creationFingerprint: record?.creationFingerprint || fingerprint }
           await syncImageReferences(tx,id,record,updated,time)
@@ -135,7 +141,7 @@ function createContentService({ store, storage, authorize, now = Date.now, logge
         fields(event, [...base, 'category', 'cursor'])
         if (event.category != null && !CATEGORIES.includes(event.category)) fail('INVALID_ARGUMENT', '新闻分类无效。')
         const [news, competitions] = await Promise.all([store.scan('newsArticles'), store.scan('competitions')])
-        const visible = new Set(competitions.filter(c => c.displayEnabled === true).map(c => c._id))
+        const visible = new Set(competitions.filter(isPublicCompetition).map(c => c._id))
         const rows = news.filter(n => !n.deletedAt && (!event.category || n.category === event.category) && (!publicOnly || n.status === 'published' && (!n.competitionId || visible.has(n.competitionId))))
           .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (b.publishedAt ?? b.updatedAt) - (a.publishedAt ?? a.updatedAt) || compare(a._id, b._id))
         const result = page(rows, event.cursor, [action, event.category || 'all'])
@@ -144,7 +150,7 @@ function createContentService({ store, storage, authorize, now = Date.now, logge
       if (['news.getPublic', 'news.getAdmin'].includes(action)) {
         fields(event, [...base, 'id'])
         const record = typeof event.id === 'string' && NEWS_ID.test(event.id) ? await store.read('newsArticles', event.id) : null
-        if (!record || record.deletedAt || publicOnly && (record.status !== 'published' || record.competitionId && !(await store.read('competitions', record.competitionId))?.displayEnabled)) fail('NOT_FOUND', '内容不存在或暂未公开。')
+        if (!record || record.deletedAt || publicOnly && (record.status !== 'published' || record.competitionId && !isPublicCompetition(await store.read('competitions', record.competitionId)))) fail('NOT_FOUND', '内容不存在或暂未公开。')
         return { ok: true, article: await present(record, !publicOnly, true) }
       }
       if (['search.public', 'search.admin'].includes(action)) {

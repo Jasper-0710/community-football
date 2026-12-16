@@ -1,4 +1,5 @@
 'use strict'
+const { isPublicCompetition } = require('./record-visibility')
 const {APP_ID,userId,DISTRICTS}=require('./service')
 const M=require('./registration-model')
 const {historyFiles,findFile}=require('./registration-attachments')
@@ -39,7 +40,7 @@ function createRegistrationService({store,context,storage,uploadsEnabled=false,e
   if(action==='registrations.prepare'){
    if(!M.CID.test(event.competitionId))M.fail('NOT_FOUND','赛事不存在或暂未公开。')
    const prepared=await store.transaction(async tx=>{
-    const c=await tx.get('competitions',event.competitionId);if(!c||!c.displayEnabled)M.fail('NOT_FOUND','赛事不存在或暂未公开。')
+    const c=await tx.get('competitions',event.competitionId);if(!isPublicCompetition(c))M.fail('NOT_FOUND','赛事不存在或暂未公开。')
     const team=await ownTeam(tx,uid),r=team?await tx.get('registrations',M.registrationId(c._id,team._id)):null
     if(r&&r.ownerUserId!==uid)throw new Error('Unexpected owner')
     const players=[]
@@ -89,7 +90,7 @@ function createRegistrationService({store,context,storage,uploadsEnabled=false,e
    if(r?.lastOwnerRequest?.id===event.requestId){if(r.lastOwnerRequest.hash!==hash)M.fail('CONFLICT','本次提交已处理，请重新读取。');return {_record:r,_competition:c}}
    if(!uploadsEnabled)M.fail('UPLOAD_UNAVAILABLE','报名材料服务暂未开放，请稍后再试。')
    if((r?.version||0)!==event.expectedVersion)M.fail('CONFLICT','报名记录已更新，请重新读取后操作。')
-   if(r){M.beforeDeadline(c,now());if(!c?.displayEnabled)M.fail('NOT_FOUND','赛事暂未公开，请稍后再试。');if(!M.occupied(r.status))M.open(c,now())}else M.open(c,now())
+   if(r){M.beforeDeadline(c,now());if(!isPublicCompetition(c))M.fail('NOT_FOUND','赛事暂未公开，请稍后再试。');if(!M.occupied(r.status))M.open(c,now())}else M.open(c,now())
    if(!c.registrationConfig)M.fail('NOT_CONFIGURED','本赛事报名安排尚未完善。')
    if((c.registrationRulesVersion||1)!==event.rulesVersion)M.fail('CONFLICT','赛事报名要求已更新，请重新读取后核对。')
    if(!c.registrationConfig.projects.includes(form.project))M.fail('INVALID_ARGUMENT','请选择本赛事的报名项目。')

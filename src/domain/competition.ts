@@ -1,3 +1,5 @@
+import { lifecycleFields, validLifecycle, type RecordLifecycle } from './record-lifecycle'
+
 export const competitionFormats = [
   { value: 'group_knockout', label: '小组赛＋淘汰赛' }, { value: 'round_robin', label: '循环赛' },
   { value: 'knockout', label: '淘汰赛' }, { value: 'other', label: '其他赛制' },
@@ -16,7 +18,7 @@ export interface PublicCompetition extends CompetitionForm {
   id: string; registrationEnabled: boolean; registrationStatus: RegistrationStatus; updatedAt: string
   registrationRulesVersion: number; registrationStats: RegistrationStats
 }
-export interface AdminCompetition extends PublicCompetition { displayEnabled: boolean; version: number; createdAt: string }
+export interface AdminCompetition extends PublicCompetition, RecordLifecycle { displayEnabled: boolean; version: number; createdAt: string }
 export interface CompetitionPage<T = PublicCompetition> { competitions: T[]; nextCursor: string | null }
 export const registrationLabels: Record<RegistrationStatus, string> = { disabled: '报名未开放', upcoming: '报名即将开始', open: '报名开放中', closed: '报名已截止' }
 export class CompetitionClientError extends Error { constructor(public readonly code: string, message: string) { super(message); this.name = 'CompetitionClientError' } }
@@ -46,7 +48,7 @@ export function parseCompetition(value: unknown, admin = false): PublicCompetiti
     || !competitionFormats.some(f => f.value === v.format) || !/^\d{4}-\d{2}-\d{2}$/.test(v.startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(v.endDate)
     || typeof v.registrationEnabled !== 'boolean' || !Object.prototype.hasOwnProperty.call(registrationLabels, v.registrationStatus) || !iso(v.updatedAt)
     || [v.registrationStartAt, v.registrationEndAt].some(s => s !== null && !iso(s))
-    || admin && (typeof v.displayEnabled !== 'boolean' || !Number.isSafeInteger(v.version) || v.version < 1 || !iso(v.createdAt))) {
+    || admin && (!validLifecycle(v) || typeof v.displayEnabled !== 'boolean' || !Number.isSafeInteger(v.version) || v.version < 1 || !iso(v.createdAt))) {
     throw new CompetitionClientError('INVALID_RESPONSE', '赛事服务返回异常，请重试。')
   }
   const result: PublicCompetition = { id: v.id, name: v.name, description: v.description, format: v.format, formatDescription: v.formatDescription,
@@ -55,7 +57,7 @@ export function parseCompetition(value: unknown, admin = false): PublicCompetiti
     registrationStatus: v.registrationStatus, updatedAt: v.updatedAt, registrationConfig:parseRegistrationConfig(v.registrationConfig),
     registrationRulesVersion: v.registrationRulesVersion ?? 1, registrationStats:parseRegistrationStats(v.registrationStats ?? {pending:0,approved:0,occupied:0}) }
   if (!Number.isSafeInteger(result.registrationRulesVersion) || result.registrationRulesVersion < 1) throw new CompetitionClientError('INVALID_RESPONSE','报名版本返回异常。')
-  return admin ? { ...result, displayEnabled: v.displayEnabled, version: v.version, createdAt: v.createdAt } : result
+  return admin ? { ...result, ...lifecycleFields(v), displayEnabled: v.displayEnabled, version: v.version, createdAt: v.createdAt } : result
 }
 export function parseCompetitionPage(value: unknown, admin: true): CompetitionPage<AdminCompetition>
 export function parseCompetitionPage(value: unknown, admin?: false): CompetitionPage

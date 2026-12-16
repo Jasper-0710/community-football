@@ -1,4 +1,5 @@
 'use strict'
+const { REFERENCE_FIELDS, referenceCollection, hasRecordedResult } = require('./reference-guard')
 const { createHash, randomBytes } = require('node:crypto')
 const { validRow: validActivityRegistration, active: activeActivityRegistration } = require('./activity-registration-model')
 const { calculateStandings, validateRules } = require('./standings-engine')
@@ -132,6 +133,18 @@ function validateData(data) {
     || data[rewards.COUNTS].some(row => !rewards.validCount(row) || row.used !== expectedCounts.get(row._id))) fail('INVALID_BACKUP','备份订单流水或抽奖次数不一致。')
   for (const row of data.matchLiveEntries) { link('matches', row.matchId, '直播比赛'); for (const image of row.images || []) link('matchLiveImages', image.id || image.imageId, '直播图片') }
   for (const name of ['evaluationConfigs', 'playerRatings', 'playerComments', 'playerAwards']) for (const row of data[name]) { link('competitions', row.competitionId, '评价赛事'); if (name !== 'evaluationConfigs') link('matches', row.matchId, '评价比赛') }
+  for (const [entity, references] of Object.entries(REFERENCE_FIELDS)) {
+    for (const row of data[entity]) {
+      for (const field of ['archivedAt', 'deletedAt']) {
+        if (row[field] != null && (!Number.isSafeInteger(row[field]) || row[field] < 0 || row[field] > 8640000000000000)) fail('INVALID_BACKUP', '赛事或赛程的归档、删除时间无效。')
+      }
+      if (row.deletedAt == null) continue
+      if (row.archivedAt != null || entity === 'matches' && hasRecordedResult(row)) fail('INVALID_BACKUP', '已删除赛事或赛程的状态无效。')
+      for (const [type, fields] of Object.entries(references)) {
+        if (data[referenceCollection(type)].some(candidate => fields.some(field => candidate[field] === row._id))) fail('INVALID_BACKUP', '备份仍引用已软删的赛事或赛程。')
+      }
+    }
+  }
   // Rankings are computed from facts, never imported as a separate stale table.
   for (const c of data.competitions) { if (c.standingsRules) validateRules(c.standingsRules); calculateStandings(c, data.matches.filter(m => m.competitionId === c._id), maps.teams) }
   return normalize(data)

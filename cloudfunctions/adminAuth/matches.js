@@ -4,8 +4,10 @@ const { createHash } = require('node:crypto')
 const { calculateStandings, assertSchedule, protectResults, StandingsError } = require('./standings-engine')
 const { badgeView } = require('./team-badge-model')
 
+const { isActive, isPublicCompetition, includesLifecycle } = require('./record-visibility')
+const { changeLifecycle, FILTERS, OPERATIONS } = require('./reference-guard')
 const PUBLIC_ACTIONS = ['matches.listPublic', 'matches.getPublic']
-const ACTIONS = [...PUBLIC_ACTIONS, 'matches.listAdmin', 'matches.create', 'matches.update']
+const ACTIONS = [...PUBLIC_ACTIONS, 'matches.listAdmin', 'matches.create', 'matches.update', ...OPERATIONS.map(operation => `matches.${operation}`)]
 const ID = /^m_[a-f0-9]{32}$/
 const COMPETITION_ID = /^c_[a-f0-9]{32}$/
 const TEAM_ID = /^t_[a-f0-9]{64}$/
@@ -88,7 +90,7 @@ function recordView(record, admin = false, includeResult = false) {
     status: record.status, homeScore: record.result?.homeScore ?? null, awayScore: record.result?.awayScore ?? null,
     penalties: record.result?.penalties || null, homeQualification: record.homeQualification || null, awayQualification: record.awayQualification || null,
     updatedAt: new Date(record.updatedAt).toISOString(), ...(includeResult ? { result: publicResult(record.result) } : {}) }
-  if (admin) Object.assign(result, { version: record.version, createdAt: new Date(record.createdAt).toISOString() })
+  if (admin) Object.assign(result, { version: record.version, archivedAt: record.archivedAt ?? null, deletedAt: record.deletedAt ?? null, createdAt: new Date(record.createdAt).toISOString() })
   return result
 }
 // Keep signed badge URLs request-scoped: repeated teams in a schedule page only
@@ -116,6 +118,7 @@ async function namedView(readTeam, record, admin = false, resolved = record, inc
 async function checkRelated(store, form, matchId) {
   const competition = await store.competition(form.competitionId)
   if (!competition) fail('NOT_FOUND', '赛事不存在，请刷新后重试。')
+  if (!isActive(competition)) fail('CONFLICT', '赛事已归档或删除，无法排赛。')
   const date = new Date(Date.parse(form.scheduledAt) + 8 * 3600000).toISOString().slice(0, 10)
   if (date < competition.startDate || date > competition.endDate) fail('INVALID_ARGUMENT', '比赛时间须在赛事开始和结束日期内（北京时间）。')
   const teams = []
@@ -128,15 +131,20 @@ async function checkRelated(store, form, matchId) {
   }
   for (const sourceId of [form.homeFrom, form.awayFrom].filter(Boolean)) {
     const source = sourceId !== matchId && await store.read(sourceId)
-    if (!source || source.competitionId !== form.competitionId) fail('INVALID_ARGUMENT', '来源比赛必须是本赛事中另一场已保存的比赛。')
+    if (!source || source.deletedAt != null || source.competitionId !== form.competitionId) fail('INVALID_ARGUMENT', '来源比赛必须是本赛事中另一场已保存的比赛。')
+    if (source.archivedAt != null) {
+      const previous = await store.read(matchId)
+      if (!(form.homeFrom === sourceId && previous?.homeFrom === sourceId || form.awayFrom === sourceId && previous?.awayFrom === sourceId)) fail('INVALID_ARGUMENT', '已归档的比赛只能保留为现有晋级来源。')
+    }
     if (STAGES.indexOf(source.stage) >= STAGES.indexOf(form.stage)) fail('INVALID_ARGUMENT', '来源比赛必须来自更早的比赛阶段。')
     if (Date.parse(source.scheduledAt) >= Date.parse(form.scheduledAt)) fail('INVALID_ARGUMENT', '来源比赛须早于当前比赛开赛。')
   }
   for (const dependent of await store.dependents(matchId, form.competitionId)) {
+    if (dependent.deletedAt != null) continue
     if (STAGES.indexOf(dependent.stage) <= STAGES.indexOf(form.stage) || Date.parse(dependent.scheduledAt) <= Date.parse(form.scheduledAt)) fail('CONFLICT', '后续比赛已经引用本场，当前阶段或时间会使晋级顺序无效，请先调整后续比赛。')
   }
   if (store.allMatches) {
-    const records = await store.allMatches(form.competitionId)
+    const records = (await store.allMatches(form.competitionId)).filter(record => record.deletedAt == null)
     const previous = records.find(record => record._id === matchId)
     const candidate = { ...previous, ...form, _id: matchId }
     const next = [...records.filter(record => record._id !== matchId), candidate]
@@ -157,22 +165,24 @@ function createMatchService({ store, storage, authorize, now = Date.now, logger 
       const readTeam = teamReader(store, storage)
       const base = ['action', 'token', 'userInfo', 'tcbContext']
       if (event.action === 'matches.listPublic' || event.action === 'matches.listAdmin') {
-        fields(event, [...base, 'competitionId', 'cursor', 'teamId'])
+        fields(event, [...base, 'competitionId', 'cursor', 'teamId', ...(publicOnly ? [] : ['lifecycle'])])
+        const lifecycle = publicOnly ? 'active' : event.lifecycle ?? 'available'
+        if (event.lifecycle !== undefined && !FILTERS.includes(event.lifecycle)) fail('INVALID_ARGUMENT', '赛程状态筛选无效。')
         if (!COMPETITION_ID.test(event.competitionId)) fail('INVALID_ARGUMENT', '赛事标识无效。')
         if (event.cursor != null && !ID.test(event.cursor)) fail('INVALID_ARGUMENT', '分页位置无效，请刷新赛程。')
         if (event.teamId != null && !TEAM_ID.test(event.teamId)) fail('INVALID_ARGUMENT', '球队标识无效。')
         const snapshot = store.snapshot ? await store.snapshot(event.competitionId) : null
         const competition = snapshot?.competition || await store.competition(event.competitionId)
-        if (!competition || publicOnly && !competition.displayEnabled) fail('NOT_FOUND', '赛事不存在或暂未公开。')
+        if (!competition || publicOnly && !isPublicCompetition(competition)) fail('NOT_FOUND', '赛事不存在或暂未公开。')
         const resolved = snapshot ? calculateStandings(competition, snapshot.matches, snapshot.teams).matches : null
-        const rows = snapshot ? snapshot.matches.filter(row => (!publicOnly || PUBLIC_STATUSES.includes(row.status)) && (!event.cursor || row._id > event.cursor)
+        const rows = snapshot ? snapshot.matches.filter(row => includesLifecycle(row, lifecycle) && (!publicOnly || PUBLIC_STATUSES.includes(row.status)) && (!event.cursor || row._id > event.cursor)
           && (!event.teamId || [resolved.find(match => match._id === row._id)?.homeTeamId, resolved.find(match => match._id === row._id)?.awayTeamId].includes(event.teamId)))
           .sort((a, b) => a._id.localeCompare(b._id)).slice(0, 21)
-          : await store.list({ publicOnly, competitionId: event.competitionId, cursor: event.cursor || null, teamId: event.teamId || null, limit: 21 })
+          : await store.list({ publicOnly, competitionId: event.competitionId, cursor: event.cursor || null, teamId: event.teamId || null, limit: 21, lifecycle })
         if (publicOnly && rows.some(row => row.competitionId !== event.competitionId)) throw new Error('Public query returned another competition')
         const viewStore = snapshot ? { team: async id => snapshot.teams.get(id) } : store
         const readPageTeam = teamReader(viewStore, storage)
-        return { ok: true, matches: await Promise.all(rows.slice(0, 20).map(row => namedView(readPageTeam, row, !publicOnly, resolved?.find(match => match._id === row._id) || row))), nextCursor: rows.length > 20 ? rows[19]._id : null }
+        return { ok: true, matches: await Promise.all(rows.filter(row => includesLifecycle(row, lifecycle)).slice(0, 20).map(row => namedView(readPageTeam, row, !publicOnly, resolved?.find(match => match._id === row._id) || row))), nextCursor: rows.length > 20 ? rows[19]._id : null }
       }
       if (event.action === 'matches.getPublic') {
         fields(event, [...base, 'id'])
@@ -181,7 +191,7 @@ function createMatchService({ store, storage, authorize, now = Date.now, logger 
         const snapshot = record && store.snapshot ? await store.snapshot(record.competitionId) : null
         const match = snapshot ? calculateStandings(snapshot.competition, snapshot.matches, snapshot.teams).matches.find(match => match._id === event.id) : record
         const competition = snapshot?.competition || record && await store.competition(record.competitionId)
-        if (!match || !competition || !competition.displayEnabled || !PUBLIC_STATUSES.includes(match.status)) fail('NOT_FOUND', '比赛不存在或暂未公开。')
+        if (!isActive(match) || !isPublicCompetition(competition) || !PUBLIC_STATUSES.includes(match.status)) fail('NOT_FOUND', '比赛不存在或暂未公开。')
         return { ok: true, match: await namedView(teamReader(snapshot ? { team: async id => snapshot.teams.get(id) } : store, storage), match, false, match, true) }
       }
       if (event.action === 'matches.create') {
@@ -202,6 +212,22 @@ function createMatchService({ store, storage, authorize, now = Date.now, logger 
           return { ok: true, match: await namedView(readTeam, record, true), created: true }
         })
       }
+      const operation = event.action.slice('matches.'.length)
+      if (OPERATIONS.includes(operation)) {
+        fields(event, [...base, 'id', 'expectedVersion'])
+        if (typeof event.id !== 'string' || !ID.test(event.id) || !Number.isSafeInteger(event.expectedVersion) || event.expectedVersion < 1) fail('INVALID_ARGUMENT', '比赛版本无效，请刷新后重试。')
+        const apply = (row, save, relatedStore = store) => changeLifecycle({
+          operation, row, fail, now, references: store.references, version: event.expectedVersion,
+          save: async record => {
+            const competition = await relatedStore.competition(row.competitionId)
+            if (!competition || competition.deletedAt != null) fail('CONFLICT', '所属赛事已删除或不存在。')
+            if (operation === 'restore' && !isActive(competition)) fail('CONFLICT', '请先恢复所属赛事。')
+            await save(record, { competition, teams: [] })
+          },
+          present: record => namedView(readTeam, record, true), key: 'match',
+        })
+        return operation === 'checkReferences' ? await apply(await store.read(event.id)) : await store.transaction(event.id, apply)
+      }
       if (event.action === 'matches.update') {
         fields(event, [...base, 'id', 'expectedVersion', 'form'])
         if (!ID.test(event.id) || !Number.isSafeInteger(event.expectedVersion) || event.expectedVersion < 1) fail('INVALID_ARGUMENT', '比赛版本无效，请刷新后重试。')
@@ -209,6 +235,7 @@ function createMatchService({ store, storage, authorize, now = Date.now, logger 
         return await store.transaction(event.id, async (record, save, relatedStore = store) => {
           if (!record) fail('NOT_FOUND', '比赛不存在，请刷新列表。')
           if (record.version !== event.expectedVersion) fail('CONFLICT', '比赛已在其他页面更新，请刷新后核对最新资料。')
+          if (!isActive(record)) fail('CONFLICT', '比赛已归档或删除，请刷新列表。')
           if (['live', 'finished'].includes(record.status) || record.result) fail('CONFLICT', '比赛进行中或已有赛果，请先在“榜单与晋级”撤销赛果后再编辑赛程。')
           if (record.competitionId !== form.competitionId) fail('INVALID_ARGUMENT', '比赛不能改到其他赛事。')
           const related = await checkRelated(relatedStore, form, event.id)

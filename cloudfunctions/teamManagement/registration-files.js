@@ -1,4 +1,5 @@
 'use strict'
+const { isPublicCompetition } = require('./record-visibility')
 const {randomBytes,createHash}=require('node:crypto')
 const FileType=require('file-type')
 const {APP_ID,userId}=require('./service')
@@ -63,13 +64,14 @@ function createRegistrationFileService({store,storage,context,enabled=false,expe
    return await store.transaction(async tx=>{
     const c=await tx.get('competitions',event.competitionId)
     const binding=await tx.get('leaderTeamBindings',uid),r=binding?.teamId?await tx.get('registrations',M.registrationId(event.competitionId,binding.teamId)):null
-    if(r&&r.ownerUserId===uid&&M.occupied(r.status)){M.beforeDeadline(c,now());if(!c?.displayEnabled)M.fail('NOT_FOUND','赛事暂未公开。')}else M.open(c,now())
+    if(r&&r.ownerUserId===uid&&M.occupied(r.status)){M.beforeDeadline(c,now());if(!isPublicCompetition(c))M.fail('NOT_FOUND','赛事暂未公开。')}else M.open(c,now())
     const existing=await tx.get('registrationFiles',id)
     if(existing){if(existing.ownerUserId!==uid||existing.competitionId!==c._id||existing.name!==meta.name||existing.size!==meta.size||existing.expiresAt<=now()||!['uploading','ready'].includes(existing.status))M.fail('CONFLICT','本次上传已失效，请重新选择文件。');return {ok:true,id,chunkSize:CHUNK,uploaded:existing.chunks.map((c,i)=>c?i:-1).filter(i=>i>=0)}}
     // Bound unfinished uploads per account without trusting a client-side counter.
     const current=await tx.get('users',uid),active=(current.registrationUploadSlots||[]).filter(s=>s.expiresAt>now())
     if(active.length>=10)M.fail('UPLOAD_LIMIT','未提交的材料较多，请移除不用的附件后重试，或在24小时后再试。')
     const expiresAt=now()+TTL
+    await tx.set('competitions',c._id,{...c,referenceMutationVersion:(c.referenceMutationVersion||0)+1})
     await tx.set('registrationFiles',id,{_id:id,...meta,ownerUserId:uid,competitionId:c._id,status:'uploading',chunks:Array(Math.ceil(meta.size/CHUNK)).fill(null),expiresAt,createdAt:now()})
     await tx.set('users',uid,{...current,registrationUploadSlots:[...active,{id,expiresAt}]})
     return {ok:true,id,chunkSize:CHUNK,uploaded:[]}

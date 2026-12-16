@@ -1,4 +1,5 @@
 'use strict'
+const { isActive, isPublicCompetition } = require('./record-visibility')
 const { createHash } = require('node:crypto')
 const { model: M } = require('./match-live-images')
 const PUBLIC_ACTIONS = ['live.listPublic']
@@ -44,8 +45,8 @@ function createLiveService({ store, storage, authorize, now = Date.now, logger =
   async function matchScope(reader, matchId, publicOnly) {
     const match = await reader('matches', matchId)
     const competition = match ? await reader('competitions', match.competitionId) : null
-    if (!match || !competition || publicOnly && (competition.displayEnabled !== true || !['scheduled', 'postponed', 'live', 'finished'].includes(match.status))) fail('NOT_FOUND', '比赛不存在或暂未公开。')
-    return match
+    if (!match || !competition || publicOnly && (!isActive(match) || !isPublicCompetition(competition) || !['scheduled', 'postponed', 'live', 'finished'].includes(match.status))) fail('NOT_FOUND', '比赛不存在或暂未公开。')
+    return { match, competition }
   }
   async function present(record, admin) {
     const images = []
@@ -84,7 +85,8 @@ function createLiveService({ store, storage, authorize, now = Date.now, logger =
       const form = event.action === 'live.delete' ? null : validateForm(event.form)
       const fingerprint = createHash('sha256').update(JSON.stringify([event.action, event.matchId, event.expectedVersion ?? null, form])).digest('hex')
       const record = await store.atomic(async tx => {
-        const match = await matchScope(tx.get, event.matchId, false)
+        const { match, competition } = await matchScope(tx.get, event.matchId, false)
+        if (!isActive(match) || !isActive(competition)) fail('CONFLICT', '比赛或所属赛事已归档或删除。')
         const previous = await tx.get('matchLiveEntries', id)
         if (event.action === 'live.publish' && previous) {
           if (previous.creationFingerprint !== fingerprint || previous.deletedAt) fail('CONFLICT', '本次发布请求已使用，请重新读取。')
@@ -100,6 +102,7 @@ function createLiveService({ store, storage, authorize, now = Date.now, logger =
         const time = now(), version = (previous?.version || 0) + 1
         const next = { ...previous, ...form, _id: id, matchId: event.matchId, competitionId: match.competitionId, version, createdAt: previous?.createdAt ?? time, updatedAt: time, deletedAt: event.action === 'live.delete' ? time : null, creationFingerprint: previous?.creationFingerprint || fingerprint, mutations: [...(previous?.mutations || []).slice(-19), { id: event.requestId, fingerprint, version }] }
         await M.syncImageReferences(tx, id, previous, next, time)
+        if (!previous) await tx.set('matches', match._id, { ...match, referenceMutationVersion: (match.referenceMutationVersion || 0) + 1 })
         await tx.set('matchLiveEntries', id, next)
         return next
       })

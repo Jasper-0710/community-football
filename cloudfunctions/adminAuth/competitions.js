@@ -2,8 +2,10 @@
 
 const { createHash } = require('node:crypto')
 const { keyword, dayRange } = require('./admin-list-filters')
+const { isActive, isPublicCompetition, includesLifecycle } = require('./record-visibility')
+const { changeLifecycle, FILTERS, OPERATIONS } = require('./reference-guard')
 const PUBLIC_ACTIONS = ['competitions.listPublic', 'competitions.getPublic']
-const ACTIONS = [...PUBLIC_ACTIONS, 'competitions.listAdmin', 'competitions.create', 'competitions.update', 'competitions.visibility', 'competitions.registration']
+const ACTIONS = [...PUBLIC_ACTIONS, 'competitions.listAdmin', 'competitions.create', 'competitions.update', 'competitions.visibility', 'competitions.registration', ...OPERATIONS.map(operation => `competitions.${operation}`)]
 const ID = /^c_[a-f0-9]{32}$/
 const FORMATS = ['group_knockout', 'round_robin', 'knockout', 'other']
 class CompetitionError extends Error { constructor(code, message) { super(message); this.code = code } }
@@ -60,7 +62,7 @@ function validateForm(input) {
   return data
 }
 function registrationStatus(record, time) {
-  if (!record.registrationEnabled) return 'disabled'
+  if (!isActive(record) || !record.registrationEnabled) return 'disabled'
   if (!record.registrationStartAt || !record.registrationEndAt) return 'disabled'
   if (time < Date.parse(record.registrationStartAt)) return 'upcoming'
   return time < Date.parse(record.registrationEndAt) ? 'open' : 'closed'
@@ -72,7 +74,7 @@ function resultRecord(record, time, admin = false) {
     registrationStatus: registrationStatus(record, time), updatedAt: new Date(record.updatedAt).toISOString(),
     registrationConfig: record.registrationConfig || null, registrationRulesVersion: record.registrationRulesVersion || 1,
     registrationStats: record.registrationStats || { pending: 0, approved: 0, occupied: 0 } }
-  if (admin) Object.assign(out, { displayEnabled: record.displayEnabled, version: record.version, createdAt: new Date(record.createdAt).toISOString() })
+  if (admin) Object.assign(out, { displayEnabled: record.displayEnabled, archivedAt: record.archivedAt ?? null, deletedAt: record.deletedAt ?? null, version: record.version, createdAt: new Date(record.createdAt).toISOString() })
   return out
 }
 function checkRegistration(record) {
@@ -95,7 +97,9 @@ function createCompetitionService({ store, authorize, now = Date.now, logger = c
       const base = ['action', 'token', 'userInfo', 'tcbContext']
       const time = now()
       if (event.action === 'competitions.listPublic' || event.action === 'competitions.listAdmin') {
-        fields(event, [...base, 'cursor', ...(publicOnly ? [] : ['keyword', 'from', 'to'])])
+        fields(event, [...base, 'cursor', ...(publicOnly ? [] : ['keyword', 'from', 'to', 'lifecycle'])])
+        const lifecycle = publicOnly ? 'active' : event.lifecycle ?? 'available'
+        if (event.lifecycle !== undefined && !FILTERS.includes(event.lifecycle)) fail('INVALID_ARGUMENT', '赛事状态筛选无效。')
         const filters = publicOnly ? undefined : { keyword: keyword(event.keyword, '赛事名称', 80, fail), ...dayRange(event.from, event.to, fail) }
         if (event.cursor != null && (typeof event.cursor !== 'string' || !ID.test(event.cursor))) fail('INVALID_ARGUMENT', '分页位置无效，请刷新赛事列表。')
         let before = null
@@ -104,7 +108,7 @@ function createCompetitionService({ store, authorize, now = Date.now, logger = c
           if (!anchor || anchor._id !== event.cursor || anchor.createdAt == null || !Number.isFinite(new Date(anchor.createdAt).getTime())) fail('CONFLICT', '分页位置已失效，请刷新赛事列表。')
           before = { id: anchor._id, createdAt: anchor.createdAt }
         }
-        const rows = await store.list({ publicOnly, cursor: event.cursor || null, before, limit: 21, filters })
+        const rows = (await store.list({ publicOnly, cursor: event.cursor || null, before, limit: 21, filters, lifecycle })).filter(r => includesLifecycle(r, lifecycle))
         // Defense in depth: do not serialize hidden records even if the adapter returns one.
         if (publicOnly && rows.some(r => !r.displayEnabled)) throw new Error('Public query included private data')
         return { ok: true, competitions: rows.slice(0, 20).map(r => resultRecord(r, time, !publicOnly)), nextCursor: rows.length > 20 ? rows[19]._id : null }
@@ -113,7 +117,7 @@ function createCompetitionService({ store, authorize, now = Date.now, logger = c
         fields(event, [...base, 'id'])
         if (typeof event.id !== 'string' || !ID.test(event.id)) fail('NOT_FOUND', '赛事不存在或暂未公开。')
         const record = await store.read(event.id)
-        if (!record || !record.displayEnabled) fail('NOT_FOUND', '赛事不存在或暂未公开。')
+        if (!isPublicCompetition(record)) fail('NOT_FOUND', '赛事不存在或暂未公开。')
         return { ok: true, competition: resultRecord(record, time) }
       }
       if (event.action === 'competitions.create') {
@@ -132,6 +136,16 @@ function createCompetitionService({ store, authorize, now = Date.now, logger = c
         })
       }
       const action = event.action
+      const operation = action.slice('competitions.'.length)
+      if (OPERATIONS.includes(operation)) {
+        fields(event, [...base, 'id', 'expectedVersion'])
+        if (typeof event.id !== 'string' || !ID.test(event.id) || !Number.isSafeInteger(event.expectedVersion) || event.expectedVersion < 1) fail('INVALID_ARGUMENT', '赛事版本无效，请刷新后重试。')
+        const apply = (row, save) => changeLifecycle({
+          operation, row, save, fail, now, references: store.references, version: event.expectedVersion,
+          present: record => resultRecord(record, now(), true), key: 'competition',
+        })
+        return operation === 'checkReferences' ? await apply(await store.read(event.id)) : await store.transaction(event.id, apply)
+      }
       fields(event, [...base, 'id', 'expectedVersion', ...(action === 'competitions.update' ? ['form'] : ['enabled'])])
       if (typeof event.id !== 'string' || !ID.test(event.id)) fail('INVALID_ARGUMENT', '赛事标识无效。')
       if (!Number.isSafeInteger(event.expectedVersion) || event.expectedVersion < 1) fail('INVALID_ARGUMENT', '赛事版本无效，请刷新后重试。')
@@ -140,6 +154,7 @@ function createCompetitionService({ store, authorize, now = Date.now, logger = c
       return await store.transaction(event.id, async (record, save) => {
         if (!record) fail('NOT_FOUND', '赛事不存在，请刷新列表。')
         if (record.version !== event.expectedVersion) fail('CONFLICT', '赛事已在其他页面更新，请刷新后核对最新资料。')
+        if (!isActive(record)) fail('CONFLICT', '赛事已归档或删除，请刷新列表。')
         const updated = { ...record, ...(form || {}), ...(action === 'competitions.visibility' ? { displayEnabled: enabled } : {}), ...(action === 'competitions.registration' ? { registrationEnabled: enabled } : {}), version: record.version + 1, updatedAt: now() }
         if (form) updated.registrationRulesVersion = (record.registrationRulesVersion || 1) + 1
         if (record.registrationStats?.occupied && !updated.registrationConfig) fail('INVALID_ARGUMENT', '已有报名，不能清空报名配置。')

@@ -1,4 +1,5 @@
 'use strict'
+const { isPublicCompetition } = require('./record-visibility')
 const {createHash}=require('node:crypto')
 const CID=/^c_[a-f0-9]{32}$/, RID=/^r_[a-f0-9]{64}$/, FID=/^f_[a-f0-9]{32}$/, REQUEST=/^[a-f0-9]{32}$/
 class RegistrationError extends Error { constructor(code,message){super(message);this.code=code} }
@@ -10,7 +11,7 @@ const fingerprint=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex'
 const occupied=status=>['pending','approved'].includes(status)
 function stats(c){const s=c.registrationStats||{pending:0,approved:0,occupied:0};if(!['pending','approved','occupied'].every(k=>Number.isSafeInteger(s[k])&&s[k]>=0)||s.occupied!==s.pending+s.approved)throw new Error('Invalid registration counters');return {...s}}
 function transition(c,previous,next){const s=stats(c);if(occupied(previous)){s[previous]--;s.occupied--}if(occupied(next)){s[next]++;s.occupied++}if(Object.values(s).some(n=>n<0))throw new Error('Invalid registration counters');if(c.registrationConfig?.teamLimit!=null&&s.occupied>c.registrationConfig.teamLimit)fail('CAPACITY_FULL','当前球队名额已满，请关注后续空余名额。');return {...c,registrationStats:s,registrationMutationVersion:(c.registrationMutationVersion||0)+1}}
-function open(c,time){if(!c||!c.displayEnabled)fail('NOT_FOUND','赛事不存在或暂未公开。');if(!c.registrationEnabled||!c.registrationStartAt||!c.registrationEndAt||time<Date.parse(c.registrationStartAt)||time>=Date.parse(c.registrationEndAt))fail('REGISTRATION_CLOSED','当前不在报名开放时间内。');if(!c.registrationConfig)fail('NOT_CONFIGURED','本赛事报名安排尚未完善，请稍后再试。')}
+function open(c,time){if(!isPublicCompetition(c))fail('NOT_FOUND','赛事不存在或暂未公开。');if(!c.registrationEnabled||!c.registrationStartAt||!c.registrationEndAt||time<Date.parse(c.registrationStartAt)||time>=Date.parse(c.registrationEndAt))fail('REGISTRATION_CLOSED','当前不在报名开放时间内。');if(!c.registrationConfig)fail('NOT_CONFIGURED','本赛事报名安排尚未完善，请稍后再试。')}
 function beforeDeadline(c,time){if(!c?.registrationEndAt||time>=Date.parse(c.registrationEndAt))fail('REGISTRATION_LOCKED','报名已截止，资料与撤销操作已锁定。')}
 function summary(r){return {id:r._id,competitionId:r.competitionId,teamId:r.teamId,competitionName:r.competitionSnapshot.name,teamName:r.form.teamName,district:r.form.district,project:r.form.project,status:r.status,version:r.version,attachmentCount:r.attachments.length,createdAt:r.createdAt,submittedAt:r.submittedAt,updatedAt:r.updatedAt}}
 function fileView(f){return {id:f.id||f._id,name:f.name,size:f.size,extension:f.extension}}

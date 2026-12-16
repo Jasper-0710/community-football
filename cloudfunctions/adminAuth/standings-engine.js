@@ -58,6 +58,7 @@ function winner(match) {
 }
 function publicTeam(teamId, teams) { return { teamId, teamName: teams.get(teamId)?.name || '参赛球队' } }
 function calculateStandings(competition, records, teams = new Map()) {
+  records = records.filter(record => record.deletedAt == null)
   const rules = competition.standingsRules || { ...defaults, groups: [] }
   const groups = rules.groups.map(group => {
     const rows = new Map(group.teamIds.map(teamId => [teamId, { ...publicTeam(teamId, teams), rank: 0, played: 0, won: 0, drawn: 0, lost: 0, goalsFor: 0, goalsAgainst: 0, difference: 0, points: 0 }]))

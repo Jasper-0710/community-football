@@ -1,3 +1,4 @@
+import { parseReferences, type LifecycleFilter, type LifecycleOperation, type RecordReference } from '../../src/domain/record-lifecycle'
 import {parseBackup,parseBackupStatus,parseRestorePlan,parseRestoreResult,BackupClientError} from '../../src/domain/recovery'
 import {parseBadgeCleanup} from '../../src/domain/team-badge'
 import {parseLeaderPage,parseTeamMutation,type TeamMutation} from '../../src/domain/team-maintenance'
@@ -23,7 +24,7 @@ export interface AdminSession {
 }
 export interface AdminOverview extends AdminSession { availableModules: string[]; serverTime: string }
 export class AdminApiError extends Error {
-  constructor(public readonly code: string, message: string) { super(message); this.name = 'AdminApiError' }
+  constructor(public readonly code: string, message: string, public readonly references?: RecordReference[]) { super(message); this.name = 'AdminApiError' }
 }
 
 function checkSession(value: any): AdminSession {
@@ -55,7 +56,7 @@ export function createAdminApi(baseUrl: string, fetcher: typeof fetch = fetch, t
       let data: any
       try { data = await response.json() } catch { throw new AdminApiError('INVALID_RESPONSE', '管理服务返回异常，请重试。') }
       if (data?.ok === false && typeof data.error?.code === 'string' && typeof data.error?.message === 'string') {
-        throw new AdminApiError(data.error.code, data.error.message)
+        throw new AdminApiError(data.error.code, data.error.message, parseReferences(data.error.references))
       }
       if (!response.ok || data?.ok !== true) throw new AdminApiError('INVALID_RESPONSE', '管理服务返回异常，请重试。')
       return data
@@ -151,12 +152,24 @@ export function createAdminApi(baseUrl: string, fetcher: typeof fetch = fetch, t
     async teamLeaders(token:string,cursor?:string){return parseLeaderPage(await request('teams.leadersAdmin',cursor?{cursor}:{},token))},
     async mutateTeam(token:string,mutation:TeamMutation){const {action,...fields}=mutation;return parseTeamMutation(await request(action,fields,token),mutation)},
     async checkTeamDissolution(token:string,id:string,expectedVersion:number){const r=await request('teams.checkDissolutionAdmin',{id,expectedVersion},token);if(r.canDissolve!==true||r.version!==expectedVersion)throw new AdminApiError('INVALID_RESPONSE','解散条件返回异常，请重新读取球队。')},
-    async competitions(token: string, cursor?: string, filters?: { keyword?:string; from?:string; to?:string }) { return parseCompetitionPage(await request('competitions.listAdmin', { ...filters, ...(cursor ? { cursor } : {}) }, token), true) },
+    async competitions(token: string, cursor?: string, filters?: { keyword?:string; from?:string; to?:string; lifecycle?: LifecycleFilter }) { return parseCompetitionPage(await request('competitions.listAdmin', { ...filters, ...(cursor ? { cursor } : {}) }, token), true) },
+    async recordReferences(token: string, entity: 'competitions' | 'matches', id: string, expectedVersion: number) {
+      const result = await request(`${entity}.checkReferences`, { id, expectedVersion }, token)
+      const references = parseReferences(result.references)
+      if (!references || result.version !== expectedVersion || result.canSoftDelete !== (references.length === 0)) throw new AdminApiError('INVALID_RESPONSE', '关联检查结果无效，请刷新重试。')
+      return references
+    },
+    async changeRecordLifecycle(token: string, entity: 'competitions' | 'matches', operation: LifecycleOperation, id: string, expectedVersion: number) {
+      const result = await request(`${entity}.${operation}`, { id, expectedVersion }, token)
+      const row = entity === 'competitions' ? parseCompetition(result.competition, true) : parseMatch(result.match, true)
+      const validState = operation === 'restore' ? row.archivedAt == null && row.deletedAt == null : operation === 'archive' ? row.archivedAt != null : row.deletedAt != null
+      if (row.id !== id || !validState || (row.version !== expectedVersion + 1 && !(operation === 'archive' && row.version === expectedVersion))) throw new AdminApiError('INVALID_RESPONSE', '操作结果无效，请刷新列表核对。')
+    },
     async createCompetition(token: string, requestId: string, form: CompetitionForm) { return parseCompetition((await request('competitions.create', { requestId, form }, token)).competition, true) },
     async updateCompetition(token: string, id: string, expectedVersion: number, form: CompetitionForm) { return parseCompetition((await request('competitions.update', { id, expectedVersion, form }, token)).competition, true) },
     async competitionSwitch(token: string, id: string, expectedVersion: number, kind: 'visibility' | 'registration', enabled: boolean) { return parseCompetition((await request(`competitions.${kind}`, { id, expectedVersion, enabled }, token)).competition, true) },
-    async matches(token: string, competitionId: string, cursor?: string, teamId?: string) {
-      const fields = { competitionId, ...(cursor ? { cursor } : {}), ...(teamId ? { teamId } : {}) }
+    async matches(token: string, competitionId: string, cursor?: string, teamId?: string, lifecycle?: LifecycleFilter) {
+      const fields = { competitionId, ...(lifecycle ? { lifecycle } : {}), ...(cursor ? { cursor } : {}), ...(teamId ? { teamId } : {}) }
       return parseMatchPage(await request('matches.listAdmin', fields, token), true)
     },
     async createMatch(token: string, requestId: string, form: MatchScheduleForm) {

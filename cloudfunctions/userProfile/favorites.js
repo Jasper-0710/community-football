@@ -1,4 +1,5 @@
 'use strict'
+const { isPublicCompetition } = require('./record-visibility')
 
 const { userId, DEFAULT_APP_ID } = require('./service')
 const TEAM_ID = /^t_[a-f0-9]{64}$/
@@ -26,7 +27,7 @@ function createFavoritesHandler({ store, context, expectedAppId = DEFAULT_APP_ID
     // Match directory.teamPublic: approved entry in a visible competition.
     // Scans use the default _id index, page explicitly, and fail closed at the cap.
     const [competitions, registrations] = await Promise.all([store.scan('competitions'), store.scan('registrations')])
-    const visible = new Set(competitions.filter(c => c.displayEnabled === true).map(c => c._id))
+    const visible = new Set(competitions.filter(isPublicCompetition).map(c => c._id))
     return registrations.filter(r => r.status === 'approved' && visible.has(r.competitionId))
   }
   async function present(owner, saved) {
@@ -84,7 +85,7 @@ function createFavoritesHandler({ store, context, expectedAppId = DEFAULT_APP_ID
             const registration = await get('registrations', candidate._id)
             const competition = await get('competitions', candidate.competitionId)
             if (registration?.teamId === id && registration.competitionId === candidate.competitionId
-              && registration.status === 'approved' && competition?.displayEnabled === true) { visible = true; break }
+              && registration.status === 'approved' && isPublicCompetition(competition)) { visible = true; break }
           }
           if (!team || team.status === 'dissolved' || !visible) fail('TEAM_UNAVAILABLE', '部分球队已下架或暂未公开，请移除对应游客收藏后再试。')
         }

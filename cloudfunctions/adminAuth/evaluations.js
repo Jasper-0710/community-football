@@ -1,4 +1,5 @@
 'use strict'
+const { isActive, isPublicCompetition } = require('./record-visibility')
 
 const { createHash } = require('node:crypto')
 const { registrationId } = require('./registration-model')
@@ -32,7 +33,7 @@ function createEvaluationService({ store, authorize, context, expectedAppId, now
     const match = await read('matches', matchId)
     if (!match || !MID.test(matchId) || !CID.test(match.competitionId)) fail('NOT_FOUND', '比赛不存在。')
     const competition = await read('competitions', match.competitionId)
-    if (!competition || visible && competition.displayEnabled !== true) fail('NOT_FOUND', '比赛不存在或暂未公开。')
+    if (!competition || visible && (!isActive(match) || !isPublicCompetition(competition))) fail('NOT_FOUND', '比赛不存在或暂未公开。')
     return { match, competition }
   }
   async function playersFor(match, read = store.read) {
@@ -129,11 +130,13 @@ function createEvaluationService({ store, authorize, context, expectedAppId, now
         if (!only(event, [...adminBase, 'competitionId', 'expectedVersion', 'requestId', 'config']) || !CID.test(event.competitionId) || !integer(event.expectedVersion) || !REQUEST.test(event.requestId)) fail('INVALID_ARGUMENT', '评分配置参数无效。')
         const input = configInput(event.config), hash = fingerprint({ input, expectedVersion: event.expectedVersion })
         return await store.atomic(async tx => {
-          if (!await tx.get('competitions', event.competitionId)) fail('NOT_FOUND', '赛事不存在。')
+          const competition = await tx.get('competitions', event.competitionId)
+          if (!isActive(competition)) fail('NOT_FOUND', '赛事不存在或已归档。')
           const current = await tx.get('evaluationConfigs', event.competitionId), version = current?.version || 0
           if (retried(current, event.requestId, hash)) return { ok: true, config: publicConfig(current) }
           if (version !== event.expectedVersion) fail('CONFLICT', '评分配置已更新，请重新读取。')
           const next = { _id: event.competitionId, competitionId: event.competitionId, ...input, version: version + 1, updatedAt: new Date(now()).toISOString(), updatedBy: auth.admin?.username || '', requests: recentRequests(current, event.requestId, hash) }
+          if (!current) await tx.set('competitions', competition._id, { ...competition, referenceMutationVersion: (competition.referenceMutationVersion || 0) + 1 })
           await tx.set('evaluationConfigs', event.competitionId, next)
           return { ok: true, config: publicConfig(next) }
         })
@@ -143,7 +146,8 @@ function createEvaluationService({ store, authorize, context, expectedAppId, now
         const hash = fingerprint({ awards: event.awards, expectedVersion: event.expectedVersion })
         return await store.atomic(async tx => {
           const current = await tx.get('playerAwards', event.matchId), version = current?.version || 0
-          const { match } = await readMatch(event.matchId, tx.get)
+          const { match, competition } = await readMatch(event.matchId, tx.get)
+          if (!isActive(match) || !isActive(competition)) fail('CONFLICT', '比赛或所属赛事已归档或删除。')
           if (retried(current, event.requestId, hash)) return { ok: true, version, awards: current.awards }
           if (match.status !== 'finished') fail('EVALUATION_CLOSED', '比赛结束后才能发布评选。')
           if (version !== event.expectedVersion) fail('CONFLICT', '评选结果已更新，请重新读取。')

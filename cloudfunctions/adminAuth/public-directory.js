@@ -1,4 +1,5 @@
 'use strict'
+const { isActive, isPublicCompetition } = require('./record-visibility')
 
 const { createHash } = require('node:crypto')
 const { calculateStandings } = require('./standings-engine')
@@ -18,7 +19,7 @@ const finished = match => match.status === 'finished' && !!match.result
 // one competition must not reveal a team's hidden or unapproved participation.
 async function snapshot(store) {
   const [allCompetitions, allTeams, registrations, records] = await Promise.all(['competitions', 'teams', 'registrations', 'matches'].map(name => store.scan(name)))
-  const competitions = allCompetitions.filter(c => c.displayEnabled === true).sort((a, b) => a._id.localeCompare(b._id))
+  const competitions = allCompetitions.filter(isPublicCompetition).sort((a, b) => a._id.localeCompare(b._id))
   const visible = new Set(competitions.map(c => c._id))
   const active = new Map(allTeams.filter(t => t.status !== 'dissolved').map(t => [t._id, t]))
   const enrolled = new Map(competitions.map(c => [c._id, new Set()]))
@@ -34,6 +35,7 @@ async function snapshot(store) {
     // Resolve qualification and previous-round winners using the same engine as
     // the public schedule. Never carry a stale, stored team ID into a profile.
     for (const m of calculateStandings(competition, rows, teams).matches) {
+      if (!isActive(m)) continue
       if ([m.homeTeamId, m.awayTeamId].some(id => id && !eligible.has(id))) continue
       if (['live', 'finished'].includes(m.status) && (!m.homeTeamId || !m.awayTeamId)) continue
       matches.push(m)

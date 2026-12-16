@@ -6,6 +6,11 @@ const copy = value => value == null ? value : structuredClone(value)
 function createMatchMemoryStore({ competitions = new Map(), teams = new Map(), registrations = new Map(), records = new Map(), revisions = new Map() } = {}) {
   let queue = Promise.resolve()
   const store = {
+    async references(id) {
+      const matches = [...records.values()].filter(row => row._id !== id && (row.homeFrom === id || row.awayFrom === id)).length
+      const history = [...revisions.values()].filter(row => row.matchId === id).length
+      return [...matches ? [{ type: 'advancementMatches', count: matches }] : [], ...history ? [{ type: 'resultRevisions', count: history }] : []]
+    },
     async allMatches(competitionId) { return [...records.values()].filter(record => record.competitionId === competitionId).map(copy) },
     async snapshot(competitionId) { const competition = copy(competitions.get(competitionId)); return competition ? { competition, matches: await store.allMatches(competitionId), teams: new Map([...teams].map(([id, team]) => [id, copy(team)])) } : null },
     async competition(id) { return copy(competitions.get(id)) },

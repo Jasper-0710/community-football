@@ -1,3 +1,4 @@
+import { lifecycleFields, validLifecycle, type RecordLifecycle } from './record-lifecycle'
 import { safeBadgeUrl } from './team'
 import type { Team } from './types'
 
@@ -49,7 +50,7 @@ export interface MatchScheduleForm {
   homeTeamId: string | null; awayTeamId: string | null; homeFrom: string | null; awayFrom: string | null
   scheduledAt: string; venue: string; address?: string | null; status: MatchScheduleStatus
 }
-export interface MatchSchedule extends Omit<MatchScheduleForm, 'status'> {
+export interface MatchSchedule extends Omit<MatchScheduleForm, 'status'>, RecordLifecycle {
   id: string; status: MatchState; homeScore: number | null; awayScore: number | null; updatedAt: string; version?: number; createdAt?: string
   penalties?: [number, number] | null; homeQualification?: GroupQualification | null; awayQualification?: GroupQualification | null
   homeTeamName?: string | null; awayTeamName?: string | null
@@ -129,7 +130,7 @@ export function parseMatch(value: unknown, admin = false): MatchSchedule {
     || v.homeTeamBadgeUrl !== undefined && v.homeTeamBadgeUrl !== '' && !safeBadgeUrl(v.homeTeamBadgeUrl)
     || v.awayTeamBadgeUrl !== undefined && v.awayTeamBadgeUrl !== '' && !safeBadgeUrl(v.awayTeamBadgeUrl)
     || v.homeTeamBadgeUrl && !v.homeTeamId || v.awayTeamBadgeUrl && !v.awayTeamId
-    || admin && (!Number.isSafeInteger(v.version) || v.version < 1 || !iso(v.createdAt))) return invalid()
+    || admin && (!validLifecycle(v) || !Number.isSafeInteger(v.version) || v.version < 1 || !iso(v.createdAt))) return invalid()
   const result = Object.prototype.hasOwnProperty.call(v, 'result') ? parseSavedResult(v.result) : undefined
   if (result && (result.state !== v.status || result.homeScore !== v.homeScore || result.awayScore !== v.awayScore || result.penalties?.[0] !== v.penalties?.[0] || result.penalties?.[1] !== v.penalties?.[1])) return invalid()
   return { id: v.id, competitionId: v.competitionId, stage: v.stage, round: v.round, groupId: v.groupId, slot: v.slot,
@@ -143,7 +144,7 @@ export function parseMatch(value: unknown, admin = false): MatchSchedule {
     ...(v.homeTeamBadgeUrl !== undefined ? { homeTeamBadgeUrl: v.homeTeamBadgeUrl } : {}),
     ...(v.awayTeamBadgeUrl !== undefined ? { awayTeamBadgeUrl: v.awayTeamBadgeUrl } : {}),
     ...(Object.prototype.hasOwnProperty.call(v, 'result') ? { result } : {}),
-    ...(admin ? { version: v.version, createdAt: v.createdAt } : {}) }
+    ...(admin ? { ...lifecycleFields(v), version: v.version, createdAt: v.createdAt } : {}) }
 }
 export function matchTeamBadge(match: MatchSchedule, side: 'home' | 'away'): Pick<Team, 'name' | 'shortName' | 'badge'> | undefined {
   if (!match[`${side}TeamId`]) return undefined

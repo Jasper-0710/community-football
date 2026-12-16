@@ -44,7 +44,7 @@ test('publish has a stable idempotency key, strict fields and no score side effe
   assert.equal((await f.publish({ ...empty, text: '改用同一请求' }, key)).error.code, 'CONFLICT')
   assert.equal((await f.publish(empty, key, { matchId: OTHER })).error.code, 'CONFLICT')
   assert.equal((await f.publish(empty, requestId(), { role: 'admin' })).error.code, 'INVALID_ARGUMENT')
-  assert.deepEqual(f.collections.matches.get(MID), before)
+  assert.deepEqual(f.collections.matches.get(MID), { ...before, referenceMutationVersion: 1 })
 })
 test('text, minute, image count, image URLs and payload fields are strictly validated', async () => {
   const f = fixture()

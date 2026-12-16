@@ -1,4 +1,5 @@
 'use strict'
+const { isActive, isPublicCompetition } = require('./record-visibility')
 
 const { createHash } = require('node:crypto')
 const { StandingsError, fail, fields, integer, cleanText, validateRules, qualification, calculateStandings, assertSchedule, protectResults, validateResult } = require('./standings-engine')
@@ -17,7 +18,7 @@ function view(snapshot, admin = false) {
   return {
     ok: true, competitionId: snapshot.competition._id, revision: revisionOf(snapshot.competition), configured: calculated.rules.groups.length > 0,
     rules: calculated.rules, groups: calculated.groups, goals: calculated.goals, assists: calculated.assists, championTeamId: calculated.championTeamId,
-    matches: calculated.matches.map(match => ({
+    matches: calculated.matches.filter(match => admin || isActive(match)).map(match => ({
       id: match._id, competitionId: match.competitionId, stage: match.stage, round: match.round, groupId: match.groupId || null, slot: match.slot ?? null,
       homeTeamId: match.homeTeamId, awayTeamId: match.awayTeamId,
       homeTeamName: snapshot.teams.get(match.homeTeamId)?.name || null, awayTeamName: snapshot.teams.get(match.awayTeamId)?.name || null,
@@ -25,7 +26,7 @@ function view(snapshot, admin = false) {
       scheduledAt: new Date(match.scheduledAt).toISOString(), venue: match.venue, status: match.status,
       homeScore: match.result?.homeScore ?? null, awayScore: match.result?.awayScore ?? null, penalties: match.result?.penalties || null,
       updatedAt: new Date(match.updatedAt).toISOString(),
-      ...(admin ? { version: match.version, createdAt: new Date(match.createdAt).toISOString(), result: resultView(match.result) } : {}),
+      ...(admin ? { version: match.version, createdAt: new Date(match.createdAt).toISOString(), archivedAt: match.archivedAt ?? null, result: resultView(match.result) } : {}),
     })),
   }
 }
@@ -46,7 +47,7 @@ function createStandingsService({ store, authorize, now = Date.now, logger = con
       if (['standings.getPublic', 'standings.getAdmin'].includes(event.action)) {
         fields(event, base)
         const snapshot = await store.snapshot(event.competitionId)
-        if (!snapshot || !admin && !snapshot.competition.displayEnabled) fail('赛事不存在或暂未公开。', 'NOT_FOUND')
+        if (!snapshot || !admin && !isPublicCompetition(snapshot.competition)) fail('赛事不存在或暂未公开。', 'NOT_FOUND')
         return view(snapshot, admin)
       }
       if (event.action === 'standings.history') {
@@ -82,6 +83,7 @@ function createStandingsService({ store, authorize, now = Date.now, logger = con
       return await store.transaction(event.competitionId, async tx => {
         const competition = await tx.competition()
         if (!competition) fail('赛事不存在。', 'NOT_FOUND')
+        if (!isActive(competition)) fail('赛事已归档或删除。', 'CONFLICT')
         if (operationId) {
           const previous = await tx.revision(operationId)
           if (previous) {
@@ -90,7 +92,7 @@ function createStandingsService({ store, authorize, now = Date.now, logger = con
           }
         }
         if (revisionOf(competition) !== event.expectedRevision) fail('赛程或榜单已更新，请刷新后核对最新数据。', 'CONFLICT')
-        const matches = await tx.matches()
+        const matches = (await tx.matches()).filter(match => match.deletedAt == null)
         const teams = new Map()
         const teamIds = new Set([...(competition.standingsRules?.groups || []).flatMap(group => group.teamIds), ...matches.flatMap(match => [match.homeTeamId, match.awayTeamId, match.result?.homeTeamId, match.result?.awayTeamId]).filter(Boolean)])
         // CloudBase transaction handles one database operation at a time. Do
@@ -110,6 +112,7 @@ function createStandingsService({ store, authorize, now = Date.now, logger = con
           nextCompetition.standingsRules = rules
         } else {
           const record = matches.find(match => match._id === event.id)
+          if (record && !isActive(record)) fail('比赛已归档或删除。', 'CONFLICT')
           if (!record) fail('比赛不存在。', 'NOT_FOUND')
           if (record.version !== event.expectedVersion) fail('比赛已更新，请刷新后核对。', 'CONFLICT')
           updated = { ...record, version: record.version + 1, updatedAt: now() }

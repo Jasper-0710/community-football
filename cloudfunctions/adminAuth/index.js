@@ -53,27 +53,15 @@ const store = {
   },
 }
 const service = createAdminService({ store })
+const { createReferenceReader } = require('./reference-guard')
 const competitionStore = createCompetitionStore(database)
 const competitions = createCompetitionService({ store: competitionStore, authorize: token => service({ action: 'session', token }) })
 const standingsStore = createStandingsStore(database)
 const matchStore = {
   snapshot: standingsStore.snapshot,
+  references: createReferenceReader(database, 'matches'),
   async competition(id) { return (await database.collection('competitions').doc(id).get()).data },
   async team(id) { return (await database.collection('teams').doc(id).get()).data },
-  async list({ publicOnly, competitionId, cursor, teamId, limit }) {
-    const where = { competitionId, ...(publicOnly ? { status: database.command.in(['scheduled', 'postponed', 'live', 'finished']) } : {}), ...(cursor ? { _id: database.command.gt(cursor) } : {}) }
-    // CloudBase does not accept a Mongo-style $or together with the ordinary
-    // where object on every runtime; use two indexed reads for team filtering.
-    if (teamId) {
-      const [home, away] = await Promise.all([
-        database.collection('matches').where({ ...where, homeTeamId: teamId }).orderBy('_id', 'asc').limit(limit).get(),
-        database.collection('matches').where({ ...where, awayTeamId: teamId }).orderBy('_id', 'asc').limit(limit).get(),
-      ])
-      const rows = [...home.data, ...away.data].filter(row => !publicOnly || ['scheduled', 'postponed', 'live', 'finished'].includes(row.status)).sort((a, b) => a._id.localeCompare(b._id))
-      return rows.filter((row, index, all) => index === all.findIndex(item => item._id === row._id)).slice(0, limit)
-    }
-    return (await database.collection('matches').where(where).orderBy('_id', 'asc').limit(limit).get()).data
-  },
   async read(id) { return (await database.collection('matches').doc(id).get()).data },
   async transaction(id, callback) {
     return database.runTransaction(async tx => {
@@ -90,7 +78,7 @@ const matchStore = {
             const page = (await tx.collection('matches').where({ competitionId, ...(cursor ? { _id: database.command.gt(cursor) } : {}) }).orderBy('_id', 'asc').limit(100).get()).data
             rows.push(...page)
             if (rows.length > 2048) throw new Error('Too many matches')
-            if (page.length < 100) return rows
+            if (page.length < 100) return rows.filter(row => row.deletedAt == null)
             cursor = page[page.length - 1]._id
           }
         },
@@ -172,6 +160,8 @@ readActions.add('activityRegistrations.listAdmin')
 readActions.add('points.listAdmin')
 for (const action of REWARD_READ) readActions.add(action)
 readActions.add('teams.leadersAdmin')
+readActions.add('competitions.checkReferences')
+readActions.add('matches.checkReferences')
 readActions.add('teams.checkDissolutionAdmin')
 const guardedRouter = event => event?.action?.startsWith('backup.') ? recovery(event) : ['login','session','overview','logout'].includes(event?.action) ? businessRouter(event)
   : recoveryGuard(event,event?.action==='activityRegistrations.listAdmin'?activityRegistrations
