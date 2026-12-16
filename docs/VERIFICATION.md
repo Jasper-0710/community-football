@@ -4,7 +4,7 @@
 
 赛事／赛程归档、恢复、无引用软删、引用保护、公开侧过滤及恢复字段兼容已在隔离本地环境验证。Node.js 22.13.1 下 `typecheck`、`typecheck:admin`、`npm test`（553/553）、`check:recovery-contract`（13 份文件）和 `check:registration-contract` 通过。H5、微信小程序、后台构建及 `deploy:prepare` 本地冻结检查通过，四个改动云函数的准备包亦通过冻结校验；准备过程未连接腾讯云。
 
-浏览器验收使用本地服务和隔离内存数据：`test:competitions:browser` 11 项、`test:matches:browser` 19 项、`test:recovery:browser` 20 项通过。`#16` 的赛程来源、阶段和时间规则包含在本地赛程浏览器回归中。以上不代表客户云端部署、真实 CloudBase 并发行为、微信真机或一期 `#16` 线上复测通过。相应代码及文档为本地提交，未推送或部署。
+浏览器验收使用本地服务和隔离内存数据：`test:competitions:browser` 11 项、`test:matches:browser` 19 项、`test:recovery:browser` 20 项通过。`#16` 的来源、阶段和时间规则由本地赛程浏览器回归覆盖；2026-12-16 线上后台只读拦截复测通过，涵盖来源下拉筛选、切回小组赛清空并禁用、超出赛事北京时间日期范围，以及当前开赛时间早于或等于来源比赛开赛时间的拦截，全程零写库。本地 `test:matches:browser` 覆盖合法保存及刷新回读。线上保存后恢复原值待获准后复测。S2-09 的客户云端引用计数与并发行为、部署后可见性、微信真机仍待验证。
 
 ## 2026-11-27 D05接续与历史附件开发（最新增量）
 
