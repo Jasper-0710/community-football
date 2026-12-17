@@ -73,7 +73,8 @@ onUnmounted(() => { serial++ })
 .activity-roster h2 { overflow-wrap:anywhere; }
 .activity-roster > button { justify-self:start; }
 .roster-filters { display:grid; grid-template-columns:minmax(180px,1fr) minmax(120px,190px) auto auto; align-items:end; gap:12px; }
-.roster-filters label { display:grid; gap:6px; }
+.roster-filters label { display:grid; gap:8px; min-width:0; margin:0; }
+.roster-filters > button { width:auto; min-width:0; height:52px; margin:0; padding:10px 14px; justify-content:center; white-space:nowrap; }
 .roster-table-wrap { max-width:100%; overflow:auto; border:1px solid #dce2d7; border-radius:8px; background:white; }
 .roster-table { border-collapse:collapse; width:100%; min-width:690px; text-align:left; font-size:14px; }
 .roster-table th,.roster-table td { padding:11px 12px; border-bottom:1px solid #e6ebe2; overflow-wrap:anywhere; }
@@ -81,5 +82,5 @@ onUnmounted(() => { serial++ })
 .roster-table tbody tr:last-child td { border-bottom:0; }
 .roster-table td:nth-child(2),.roster-table td:nth-child(4),.roster-table td:nth-child(5) { white-space:nowrap; font-variant-numeric:tabular-nums; }
 .points-action { white-space:nowrap; }
-@media(max-width:760px) { .roster-filters { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:1100px) { .roster-filters { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 </style>

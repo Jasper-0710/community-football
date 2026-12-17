@@ -32,4 +32,4 @@ const files=createRegistrationFileService({store,context,storage,enabled:uploads
 const router=event=>typeof event?.action==='string'&&event.action.startsWith('badges.')?badges(event):typeof event?.action==='string'&&event.action.startsWith('registrations.')?registrations(event):typeof event?.action==='string'&&event.action.startsWith('files.')?files(event):teams(event)
 
 const recoveryGuard=createRecoveryGuard({control:createRecoveryControl(db)})
-exports.main=event=>recoveryGuard(event,router,['mine','checkDissolution','registrations.prepare','registrations.listMine','registrations.getMine','registrations.fileLink','registrations.historyFiles','badges.config','badges.get'].includes(event?.action))
+exports.main=event=>recoveryGuard(event,router,['mine','competitions.mineTeam','checkDissolution','registrations.prepare','registrations.listMine','registrations.getMine','registrations.fileLink','registrations.historyFiles','badges.config','badges.get'].includes(event?.action))

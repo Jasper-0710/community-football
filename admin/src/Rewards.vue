@@ -103,10 +103,11 @@ onMounted(() => void load())
           <div class="reward-grid">
             <label>名称<input v-model="form.title" maxlength="100" required /></label><label>所需积分<input v-model.number="form.cost" type="number" min="1" max="1000000" required /></label>
             <label>开始时间（北京时间）<input v-model="form.start" type="datetime-local" required /></label><label>结束时间（北京时间）<input v-model="form.end" type="datetime-local" required /></label>
-            <label>图片 HTTPS 地址（选填）<input v-model="form.imageUrl" type="url" maxlength="500" /></label><label>说明（选填）<textarea v-model="form.description" maxlength="600" rows="2" /></label>
+            <label>图片 HTTPS 地址（选填）<input v-model="form.imageUrl" type="url" maxlength="500" /></label>
             <label v-if="tab === 'exchange'">{{ selected ? `库存增减（当前 ${selected.stock} 件）` : '初始库存' }}<input v-model.number="form.stockChange" type="number" :min="selected ? -1000000 : 0" max="1000000" required /></label>
             <label v-else>每人参与上限<input v-model.number="form.limit" type="number" min="1" max="1000" required /></label>
             <label class="reward-check"><input v-model="form.active" type="checkbox" />启用</label>
+            <label class="reward-description">说明（选填）<textarea v-model="form.description" maxlength="600" rows="3" /></label>
           </div>
           <template v-if="tab === 'draw'">
             <div v-for="(prize,i) in form.prizes" :key="i" class="reward-grid prize-grid">
@@ -126,11 +127,11 @@ onMounted(() => void load())
       <p v-if="!busy && !error && !rewards.length" class="muted">暂无积分项目。</p>
     </template>
     <template v-else>
-      <form class="reward-controls filters" @submit.prevent="find">
-        <label>领取凭证<input v-model="code" placeholder="po_…" maxlength="35" /></label>
-        <label>来源<select v-model="kind"><option value="">全部</option><option value="exchange">礼品兑换</option><option value="draw">积分抽奖</option></select></label>
-        <label>状态<select v-model="status"><option value="">全部</option><option v-for="(text,key) in orderLabels" :key="key" :value="key">{{ text }}</option></select></label>
-        <button class="primary-button" :disabled="busy || !!pending">查询订单</button>
+      <form class="reward-order-filters" aria-label="订单筛选" @submit.prevent="find">
+        <label for="reward-order-code" class="reward-order-code">领取凭证<input id="reward-order-code" v-model="code" placeholder="po_…" maxlength="35" /></label>
+        <label for="reward-order-kind">来源<select id="reward-order-kind" v-model="kind"><option value="">全部</option><option value="exchange">礼品兑换</option><option value="draw">积分抽奖</option></select></label>
+        <label for="reward-order-status">状态<select id="reward-order-status" v-model="status"><option value="">全部</option><option v-for="(text,key) in orderLabels" :key="key" :value="key">{{ text }}</option></select></label>
+        <button type="submit" class="primary-button" :disabled="busy || !!pending">查询订单</button>
       </form>
       <div class="reward-grid reward-list"><article v-for="row in orders" :key="row.id" class="reward-item">
         <h2>{{ row.prizeName || row.title }}</h2><p>{{ orderLabels[row.status] }} · {{ rewardLabels[row.kind] }} · {{ row.cost }} 分</p><p>{{ activityDate(row.createdAt) }}<span v-if="row.settledAt"> · 处理于 {{ activityDate(row.settledAt) }}</span></p>
@@ -148,10 +149,19 @@ onMounted(() => void load())
 .rewards-admin,.reward-editor fieldset { display:grid; gap:14px; min-width:0; }
 .rewards-admin > button { justify-self:start; }
 .reward-controls { display:flex;align-items:center;flex-wrap:wrap;gap:8px; }
-.reward-controls.filters { align-items:end; }
+.reward-order-filters { display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr)) auto;align-items:end;gap:16px;min-width:0;padding:20px;border:1px solid var(--line);border-radius:12px;background:#fff; }
+.reward-order-filters label { display:grid;gap:8px;min-width:0;margin:0;color:#365b45;font-size:14px;line-height:1.5; }
+.reward-order-filters input { font-size:16px;font-weight:400;line-height:1.5; }
+.reward-order-filters input:hover { border-color:#7fa88c; }
+.reward-order-filters input:focus-visible { border-color:var(--green);outline:3px solid #daeae0;outline-offset:2px; }
+.reward-order-filters > .primary-button { width:auto;min-width:104px;height:52px;margin:0;justify-content:center; }
+@media(max-width:1100px) { .reward-order-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }.reward-order-code,.reward-order-filters > .primary-button { grid-column:1/-1; } }
+@media(max-width:480px) { .reward-order-filters { padding:16px;gap:14px 12px; } }
 .reward-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px; }
 .reward-grid label,.reward-controls label { display:grid;gap:5px;min-width:0; }
 .reward-grid input,.reward-grid textarea { width:100%; min-width:0; }
+.reward-editor .reward-grid { align-items:start; }
+.reward-description { grid-column:1/-1; }
 .reward-editor fieldset { padding:12px;border:1px solid var(--border,#e0e6df);border-radius:8px; }
 .reward-grid .reward-check { align-self:end;display:flex;align-items:center;gap:8px;min-height:40px; }
 .reward-check input { width:auto; }

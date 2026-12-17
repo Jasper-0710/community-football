@@ -106,7 +106,7 @@ onUnmounted(() => { generation++ })
 <style scoped>
 .privacy-note { margin: 0 0 18px; line-height: 1.75; }
 .user-filters { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 20px; }
-.user-filters label { display: grid; gap: 8px; flex: 1; min-width: 0; font-weight: 600; }
+.user-filters label { display: grid; gap: 8px; flex: 1; min-width: 0; margin:0; font-weight: 600; }
 .user-filters input { width: 100%; min-height: 42px; padding: 8px 12px; border: 1px solid #cbd6c8; border-radius: 8px; background: #fff; color: #223b2b; }
 .user-list-heading { display: flex; align-items: baseline; gap: 12px; margin: 20px 0 12px; }
 .user-list-heading h2 { margin: 0; font-size: 20px; }

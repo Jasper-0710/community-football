@@ -65,5 +65,6 @@ export function participantLabel(match: Match, side: 'home' | 'away', data: Tour
   const team = findTeam(data, side === 'home' ? match.homeId : match.awayId)
   if (team) return team.name
   const from = side === 'home' ? match.homeFrom : match.awayFrom
+  if (from && /^m_[a-f0-9]{32}$/.test(from)) return '前序比赛胜者 · 待定'
   return from ? `${from.toUpperCase()} 胜者 · 待定` : '待定'
 }

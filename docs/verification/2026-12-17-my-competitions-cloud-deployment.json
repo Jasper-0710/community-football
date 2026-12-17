@@ -1,0 +1,258 @@
+{
+  "date": "2026-12-17",
+  "timezone": "Asia/Shanghai",
+  "generatedAt": "2026-12-17T07:41:46.866451+00:00",
+  "feature": "个人中心：我的赛事",
+  "envId": "cloud1-d6gzg20x709d7f6c1",
+  "status": "deployed-and-read-only-basic-verification-passed",
+  "scope": "Leader-bound team only. Actual customer-cloud reads, hosted H5 and the current local mini-program build in the developer-tools simulator. Not a physical-device or full business-branch acceptance.",
+  "release": {
+    "version": "my-competitions-20261217",
+    "directory": ".tools/releases/my-competitions-20261217_20261217T072702182Z_65134145",
+    "modules": [
+      "teamManagement",
+      "h5"
+    ],
+    "status": "deployed",
+    "startedAt": "2026-12-17T07:27:02.294Z",
+    "finishedAt": "2026-12-17T07:27:55.753Z",
+    "gitCommit": "651341457aa79cf2557b3d211563833063552140",
+    "includesUncommittedWorkspace": true,
+    "checks": [
+      {
+        "at": "2026-12-17T07:27:13.513Z",
+        "step": "preflight",
+        "status": "passed"
+      },
+      {
+        "at": "2026-12-17T07:27:20.389Z",
+        "step": "teamManagement",
+        "status": "uploaded"
+      },
+      {
+        "at": "2026-12-17T07:27:29.425Z",
+        "step": "teamManagement",
+        "status": "verified",
+        "configurationPreserved": true,
+        "runtime": "Nodejs16.13",
+        "timeout": 60
+      },
+      {
+        "at": "2026-12-17T07:27:47.836Z",
+        "step": "h5",
+        "status": "uploaded"
+      },
+      {
+        "at": "2026-12-17T07:27:48.311Z",
+        "step": "https",
+        "path": "/index.html",
+        "status": "passed"
+      },
+      {
+        "at": "2026-12-17T07:27:48.679Z",
+        "step": "https",
+        "path": "/assets/uni.ed251925.css",
+        "status": "passed"
+      },
+      {
+        "at": "2026-12-17T07:27:49.213Z",
+        "step": "https",
+        "path": "/assets/index-DHn8kLHj.js",
+        "status": "passed"
+      },
+      {
+        "at": "2026-12-17T07:27:50.472Z",
+        "step": "https",
+        "path": "/assets/index-w-nuFeY_.css",
+        "status": "passed"
+      },
+      {
+        "at": "2026-12-17T07:27:53.324Z",
+        "step": "api",
+        "endpoint": "primary",
+        "status": "passed"
+      },
+      {
+        "at": "2026-12-17T07:27:55.273Z",
+        "step": "api",
+        "endpoint": "fallback",
+        "status": "passed"
+      },
+      {
+        "at": "2026-12-17T07:27:55.751Z",
+        "step": "unchanged",
+        "path": "/admin/",
+        "status": "passed"
+      },
+      {
+        "at": "2026-12-17T07:27:55.752Z",
+        "step": "verification",
+        "status": "passed"
+      }
+    ]
+  },
+  "sourceVerification": {
+    "functions": [
+      {
+        "name": "adminAuth",
+        "status": "Active",
+        "files": 56,
+        "allLocalFileHashesMatch": true,
+        "runtime": "Nodejs16.13",
+        "timeout": 20
+      },
+      {
+        "name": "teamManagement",
+        "status": "Active",
+        "files": 16,
+        "allLocalFileHashesMatch": true,
+        "runtime": "Nodejs16.13",
+        "timeout": 60
+      },
+      {
+        "name": "userProfile",
+        "status": "Active",
+        "files": 17,
+        "allLocalFileHashesMatch": true,
+        "runtime": "Nodejs16.13",
+        "timeout": 20
+      },
+      {
+        "name": "publicRead",
+        "status": "Active",
+        "files": 5,
+        "allLocalFileHashesMatch": true,
+        "runtime": "Nodejs16.13",
+        "timeout": 3
+      },
+      {
+        "name": "healthCheck",
+        "status": "Active",
+        "files": 2,
+        "allLocalFileHashesMatch": true,
+        "runtime": "Nodejs16.13",
+        "timeout": 3
+      }
+    ],
+    "totalLocalFilesCompared": 96,
+    "allHashesMatch": true,
+    "changedFunctionsDeployed": [
+      "teamManagement"
+    ],
+    "unchangedFunctionsVerified": [
+      "adminAuth",
+      "userProfile",
+      "publicRead",
+      "healthCheck"
+    ]
+  },
+  "validation": {
+    "preDeploy": {
+      "unitTests": {
+        "total": 562,
+        "passed": 562,
+        "failed": 0
+      },
+      "clientTypecheck": true,
+      "registrationContract": true,
+      "recoveryContractFiles": 13,
+      "h5Build": true
+    },
+    "native": {
+      "checkedAt": "2026-12-17T07:35:32.214Z",
+      "envId": "cloud1-d6gzg20x709d7f6c1",
+      "passed": true,
+      "scope": "Current local mini-program build in WeChat developer-tools simulator with trusted customer-cloud calls; no upload, physical device or second real account.",
+      "cloud": {
+        "ok": true,
+        "hasTeam": true,
+        "teamKeys": [
+          "district",
+          "id",
+          "name"
+        ],
+        "forgedInputCode": "INVALID_ARGUMENT",
+        "projection": {
+          "ok": true,
+          "competitions": 1,
+          "matches": 2,
+          "total": 2
+        }
+      },
+      "page": {
+        "route": "pages/competition/mine",
+        "guest": false,
+        "unbound": false,
+        "unpublished": false,
+        "bound": true,
+        "matchCards": 2,
+        "competitions": 1,
+        "total": 2,
+        "hasError": false
+      },
+      "customerBusinessWrites": false
+    },
+    "hostedH5": {
+      "checkedAt": "2026-12-17T07:38:58.188Z",
+      "siteOrigin": "https://cloud1-d6gzg20x709d7f6c1-1526726605.tcloudbaseapp.com",
+      "passed": true,
+      "actualHostedSite": true,
+      "hostingNoticeConfirmed": true,
+      "profileEntry": true,
+      "mineRoute": true,
+      "h5WechatOnlyNotice": true,
+      "returnToProfile": true,
+      "viewports": [
+        {
+          "width": 390,
+          "noHorizontalOverflow": true
+        },
+        {
+          "width": 320,
+          "noHorizontalOverflow": true
+        }
+      ],
+      "pageErrors": [],
+      "failedResources": [
+        {
+          "origin": "https://cloud1-d6gzg20x709d7f6c1-1526726605.tcloudbaseapp.com",
+          "path": "/",
+          "status": 404
+        }
+      ],
+      "customerBusinessWrites": false
+    },
+    "screenshotsInspected": [
+      ".tools/customer-my-competitions-20261217/native-my-competitions.png",
+      ".tools/customer-my-competitions-20261217/h5-my-competitions-390.png"
+    ]
+  },
+  "changes": {
+    "customerBusinessWrites": false,
+    "databaseMigration": false,
+    "newCollections": false,
+    "permissionChanges": false,
+    "environmentVariableChanges": false,
+    "adminCodeChanged": false,
+    "gitCommitted": false,
+    "gitPushed": false
+  },
+  "remaining": {
+    "miniProgramUploaded": false,
+    "experienceVersionSet": false,
+    "physicalPhoneVerified": false,
+    "realSecondAccountVerified": false,
+    "actualLeaderChangeVerified": false,
+    "allCustomerCloudFilterPaginationArchiveBranchesVerified": false,
+    "ordinaryMemberJoiningImplemented": false
+  },
+  "nextActions": [
+    "手动上传 dist/build/mp-weixin 并设置当前候选体验版",
+    "补物理真机、第二真实账号、实际领队变更和云端筛选/分页/归档分支"
+  ],
+  "notes": [
+    "线上浏览器先显示腾讯云测试域名访问提示，确认后产品页面检查通过。提示页自身1条根路径404单独保留，无业务JS/CSS资源404。",
+    "本轮未写业务数据，未执行整库回读或恢复；不以本轮只读检查推断全库记录数量。",
+    "本地9组隔离浏览器及小程序构建结果保留在2026-12-17-my-competitions-local.json；该文件的未部署状态描述的是此前本地节点。"
+  ]
+}

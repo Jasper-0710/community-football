@@ -41,6 +41,7 @@
     "test:rewards:browser": "node scripts/verify-rewards.mjs",
     "preview:rewards": "node scripts/verify-rewards.mjs --preview",
     "test:directory:browser": "node scripts/verify-directory.mjs",
+    "test:my-competitions:browser": "node scripts/verify-my-competitions.mjs",
     "test:settings:browser": "node scripts/verify-settings.mjs",
     "test:favorites:browser": "node scripts/verify-favorites.mjs",
     "test:live:browser": "node scripts/verify-live.mjs",

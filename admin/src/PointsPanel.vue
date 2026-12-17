@@ -131,10 +131,9 @@ onMounted(() => {
 .points-heading button { flex:none; }
 .points-balance { padding:10px 0; border-block:1px solid #e1e8de; }
 .points-balance strong { font-size:21px; overflow-wrap:anywhere; }
-.points-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 12px; }
-.points-form label { display:grid; gap:4px; }
-.points-form :is(input,select,textarea) { width:100%; min-width:0; padding:8px; border:1px solid #cbd6c8; border-radius:6px; font:inherit; }
-.points-form textarea { resize:vertical; }
+.points-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:10px 12px; }
+.points-form label { display:grid; gap:8px; min-width:0; margin:0; }
+.points-form input { width:100%; min-width:0; padding:8px 14px; border:1px solid #b8cabc; border-radius:10px; font:inherit; }
 .points-reason, .points-form button { grid-column:1 / -1; }
 .points-dialog > button, .points-form button { justify-self:start; }
 .points-pending { display:flex; align-items:center; flex-wrap:wrap; gap:8px; overflow-wrap:anywhere; }
@@ -146,5 +145,5 @@ onMounted(() => {
 .points-dialog td small, .points-dialog details { display:block; margin-top:3px; color:#566859; }
 .points-grant { color:#1c633d; font-weight:600; }
 .points-deduct { color:#9a3725; font-weight:600; }
-@media(max-width:440px) { .points-dialog { padding:14px; } }
+@media(max-width:440px) { .points-dialog { padding:14px; }.points-form { grid-template-columns:minmax(0,1fr); } }
 </style>

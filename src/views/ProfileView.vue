@@ -83,6 +83,7 @@ function avatarFailed(target: 'header' | 'editor') {
 
 function openMyTeam() { uni.navigateTo({ url: '/pages/team/manage' }) }
 function openRegistrations() { uni.navigateTo({ url: '/pages/registration/mine' }) }
+function openMyCompetitions() { uni.navigateTo({ url: '/pages/competition/mine' }) }
 function openAppearance() { uni.navigateTo({ url: '/pages/profile/appearance' }) }
 async function startLogin() { notice.value = ''; await login() }
 function signOut() {
@@ -162,6 +163,7 @@ onBeforeUnmount(() => { ++avatarGeneration; ++verifierRead })
       <view><view class="my-team-entry-title"><AppIcon name="users" tone="green" :size="26"/><text class="section-title">我的球队</text></view><text class="section-subtitle">创建球队、维护资料和球员名单</text></view>
       <button class="ui-button primary-button" @click="openMyTeam">{{ profile ? '进入我的球队' : '登录并管理球队' }}<AppIcon name="arrow" tone="white" :size="18"/></button>
     </view>
+    <view class="panel my-team-entry"><view><view class="my-team-entry-title"><AppIcon name="trophy" tone="green" :size="26"/><text class="section-title">我的赛事</text></view><text class="section-subtitle">所属球队的参赛赛事、比赛安排与赛果</text></view><button role="button" tabindex="0" hover-class="none" class="ui-button primary-button" @click="openMyCompetitions">查看我的赛事<AppIcon name="arrow" tone="white" :size="18"/></button></view>
     <view class="panel my-team-entry"><view><view class="my-team-entry-title"><AppIcon name="calendar" tone="green" :size="26"/><text class="section-title">我的报名</text></view><text class="section-subtitle">查看报名材料、审核结果与参赛进度</text></view><button class="ui-button outline-button" @click="openRegistrations">查看我的报名<AppIcon name="arrow" tone="green" :size="18"/></button></view>
     <view class="panel my-team-entry appearance-entry"><view><view class="my-team-entry-title"><AppIcon name="user" tone="green" :size="26"/><text class="section-title">外观设置</text></view><text class="section-subtitle">选择主题、明暗与圆角，也可跟随平台设置</text></view><button role="button" tabindex="0" hover-class="none" class="ui-button outline-button" @click="openAppearance">设置个人外观<AppIcon name="arrow" tone="green" :size="18"/></button></view>
     <view class="profile-panels">

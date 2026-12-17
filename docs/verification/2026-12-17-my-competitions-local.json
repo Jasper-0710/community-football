@@ -1,0 +1,73 @@
+{
+  "date": "2026-12-17",
+  "timezone": "Asia/Shanghai",
+  "feature": "个人中心：我的赛事",
+  "status": "local-implementation-and-verification-passed",
+  "identityScope": "当前可信微信身份关联的领队球队；普通队员入队关联另行开发",
+  "entry": "我的 → 我的赛事 → 查看我的赛事",
+  "route": "/pages/competition/mine",
+  "api": {
+    "function": "teamManagement",
+    "action": "competitions.mineTeam",
+    "readOnly": true,
+    "identitySource": "trusted-wechat-context",
+    "teamProjection": ["id", "name", "district"],
+    "publicDataSource": "directory.teamProfilePublic",
+    "newCollections": [],
+    "newEnvironmentVariables": [],
+    "databasePermissionChanges": false
+  },
+  "validation": {
+    "runtime": "Node.js 22.23.4",
+    "unitTests": {"command": "npm test", "total": 562, "passed": 562, "failed": 0, "newTests": 9},
+    "browser": {
+      "command": "npm run test:my-competitions:browser",
+      "generatedAt": "2026-12-17T07:16:50.931Z",
+      "passedGroups": 9,
+      "scope": "Actual Vue pages and service handlers with isolated in-memory data and a test-only WeChat SDK bridge. No customer cloud connection.",
+      "checks": [
+        "游客不读球队归属；模拟登录后按真实处理器绑定显示两项公开赛事及六场本队比赛",
+        "个人中心入口、赛事筛选、赛事详情、本队赛程与比赛详情跳转通过",
+        "1440／390／320px比赛和赛事布局无横向溢出",
+        "跟随平台深色设置，320px布局正常",
+        "28场隔离服务记录分两页加载，归属重查后追加且末页正确结束",
+        "归档使旧分页失效并清空旧列表，刷新后恢复有效分页",
+        "选中赛事归档后切回全部，列表及比赛不显示归档项",
+        "球队读取错误明确可重试，不误报为空赛事",
+        "退出换号清空旧赛程；未公开参赛与无绑定分别显示正确空态"
+      ],
+      "pageErrors": [],
+      "externalRequests": [],
+      "report": "artifacts/my-competitions/report.json"
+    },
+    "clientTypecheck": {"command": "npm run typecheck", "passed": true},
+    "registrationContract": {"command": "npm run check:registration-contract", "passed": true},
+    "recoveryContract": {"command": "npm run check:recovery-contract", "files": 13, "passed": true},
+    "h5Build": {"command": "npm run build:h5", "passed": true},
+    "miniProgramBuild": {"command": "npm run build:mp-weixin", "passed": true},
+    "screenshotsInspected": [
+      "artifacts/my-competitions/competitions-390.png",
+      "artifacts/my-competitions/dark-320.png"
+    ]
+  },
+  "deployment": {
+    "customerCloudDeployed": false,
+    "h5Deployed": false,
+    "miniProgramUploaded": false,
+    "miniProgramSimulatorVerified": false,
+    "physicalPhoneVerified": false,
+    "realSecondAccountVerified": false,
+    "ordinaryMemberJoiningImplemented": false,
+    "customerBusinessWrites": false,
+    "gitCommitted": false,
+    "gitPushed": false,
+    "requiredUpdates": ["teamManagement", "H5", "微信小程序"],
+    "commandNotExecuted": "npm run deploy -- h5,teamManagement"
+  },
+  "remaining": [
+    "客户真实身份的归属读取和页面联动",
+    "同一候选包的微信模拟器及物理设备验收",
+    "实际领队变更后的刷新",
+    "普通队员入队建立真实关联后接入成员归属分支"
+  ]
+}

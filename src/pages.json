@@ -78,6 +78,13 @@
       }
     },
     {
+      "path": "pages/competition/mine",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "我的赛事"
+      }
+    },
+    {
       "path": "pages/competition/detail",
       "style": {
         "navigationStyle": "custom",

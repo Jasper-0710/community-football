@@ -78,7 +78,7 @@ function createTeamService({ store, context, storage, badgeUploadEnabled = false
       if (!identity?.OPENID || typeof identity.OPENID !== 'string' || identity.APPID !== expectedAppId) fail('AUTH_REQUIRED', '请在微信小程序中登录后管理球队。')
       const uid = userId(identity.APPID, identity.OPENID)
       action = event?.action
-      const actions = { mine:[], create:['requestId','form'], update:['expectedVersion','form'], savePlayer:['expectedVersion','id','form'], removePlayer:['expectedVersion','id'], checkDissolution:['expectedVersion'], dissolve:['expectedVersion','confirmName'] }
+      const actions = { mine:[], 'competitions.mineTeam':[], create:['requestId','form'], update:['expectedVersion','form'], savePlayer:['expectedVersion','id','form'], removePlayer:['expectedVersion','id'], checkDissolution:['expectedVersion'], dissolve:['expectedVersion','confirmName'] }
       const extras = Object.hasOwn(actions, action) ? actions[action] : null
       if (!extras) fail('INVALID_ARGUMENT', '不支持的球队操作。')
       fields(event, ['action','userInfo','tcbContext',...extras])
@@ -118,6 +118,9 @@ function createTeamService({ store, context, storage, badgeUploadEnabled = false
         const binding = await tx.get('leaderTeamBindings', uid)
         let team = binding?.teamId ? await tx.get('teams', binding.teamId) : null
         if (binding?.teamId) assertTeam(team, uid)
+        // Resolve identity on every read. This entry does not need roster,
+        // contact details, player identity documents or private photo links.
+        if (action === 'competitions.mineTeam') return { ok:true, competitionTeam:team ? { id:team._id, name:team.name, district:team.district } : null }
         if (action === 'mine') return { ok:true, team:team ? await privateResult(tx,team,user,badgeUploadEnabled) : null, badgeUploadEnabled }
         const timestamp = now()
         if (action === 'create') {

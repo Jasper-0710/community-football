@@ -1,0 +1,398 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-17",
+  "timezone": "Asia/Shanghai",
+  "task": "S2-09",
+  "status": "customer-cloud-hosted-web-and-wechat-simulator-technical-acceptance-passed",
+  "fullPhaseTwoAcceptance": false,
+  "customerEnvironment": "cloud1-d6gzg20x709d7f6c1",
+  "code": {
+    "baseline": "6513414",
+    "uncommittedBusinessChanges": [
+      "src/domain/tournament.ts"
+    ],
+    "fix": "Generated unresolved match source IDs render as 前序比赛胜者 · 待定; readable existing source labels preserved."
+  },
+  "deployment": {
+    "releases": [
+      {
+        "id": "s2-09-20261217_20261217T021332117Z_65134145",
+        "targets": [
+          "adminAuth",
+          "teamManagement",
+          "userProfile",
+          "publicRead",
+          "admin",
+          "h5"
+        ],
+        "containsUncommittedSourceFix": false,
+        "status": "deployed",
+        "finishedAt": "2026-12-17T02:18:50.392Z"
+      },
+      {
+        "id": "s2-09-ui-20261217_20261217T033247853Z_65134145",
+        "targets": [
+          "h5"
+        ],
+        "containsUncommittedSourceFix": true,
+        "status": "deployed",
+        "finishedAt": "2026-12-17T03:33:15.951Z"
+      }
+    ],
+    "functions": [
+      {
+        "name": "adminAuth",
+        "status": "Active",
+        "files": 56,
+        "allHashesMatch": true,
+        "configurationPreserved": true,
+        "runtime": "Nodejs16.13",
+        "timeout": 20
+      },
+      {
+        "name": "teamManagement",
+        "status": "Active",
+        "files": 16,
+        "allHashesMatch": true,
+        "configurationPreserved": true,
+        "runtime": "Nodejs16.13",
+        "timeout": 60
+      },
+      {
+        "name": "userProfile",
+        "status": "Active",
+        "files": 17,
+        "allHashesMatch": true,
+        "configurationPreserved": true,
+        "runtime": "Nodejs16.13",
+        "timeout": 20
+      },
+      {
+        "name": "publicRead",
+        "status": "Active",
+        "files": 5,
+        "allHashesMatch": true,
+        "configurationPreserved": true,
+        "runtime": "Nodejs16.13",
+        "timeout": 3
+      }
+    ],
+    "matchedSourceFiles": 94,
+    "newCollections": 0,
+    "newIndexes": 0,
+    "newEnvironmentVariables": 0,
+    "permissionsWeakened": false,
+    "miniProgramUploadedThisRun": false,
+    "miniProgramPublishedThisRun": false
+  },
+  "localValidation": {
+    "nodeVersion": "22.23.4",
+    "initialRelease": {
+      "tests": 553,
+      "passed": 553,
+      "clientTypecheck": true,
+      "adminTypecheck": true,
+      "registrationContract": true,
+      "recoveryContractFiles": 13,
+      "adminBuild": true,
+      "h5Build": true
+    },
+    "afterDisplayFix": {
+      "tests": 553,
+      "passed": 553,
+      "clientTypecheck": true,
+      "registrationContract": true,
+      "recoveryContractFiles": 13,
+      "h5Build": true,
+      "currentMiniProgramBuild": true
+    },
+    "priorLocalBrowserResults": {
+      "date": "2026-12-16",
+      "competitions": 11,
+      "matches": 19,
+      "recovery": 20,
+      "rerunThisTask": false
+    }
+  },
+  "cloudAcceptance": {
+    "checks": [
+      {
+        "name": "baseline-competitions-reference-counts-1",
+        "passed": true,
+        "at": "2026-12-17T02:22:40.545Z"
+      },
+      {
+        "name": "baseline-competitions-reference-counts-2",
+        "passed": true,
+        "at": "2026-12-17T02:22:40.959Z"
+      },
+      {
+        "name": "baseline-matches-reference-counts-1",
+        "passed": true,
+        "at": "2026-12-17T02:22:41.279Z"
+      },
+      {
+        "name": "baseline-matches-reference-counts-2",
+        "passed": true,
+        "at": "2026-12-17T02:22:41.653Z"
+      },
+      {
+        "name": "baseline-matches-reference-counts-3",
+        "passed": true,
+        "at": "2026-12-17T02:22:42.083Z"
+      },
+      {
+        "name": "create-tagged-hidden-fixtures",
+        "passed": true,
+        "at": "2026-12-17T02:27:43.388Z"
+      },
+      {
+        "name": "anonymous-lifecycle-writes-denied",
+        "passed": true,
+        "at": "2026-12-17T02:28:18.165Z"
+      },
+      {
+        "name": "competition-references-and-blocked-delete",
+        "passed": true,
+        "at": "2026-12-17T02:28:20.354Z"
+      },
+      {
+        "name": "match-references-and-blocked-delete",
+        "passed": true,
+        "at": "2026-12-17T02:28:22.803Z"
+      },
+      {
+        "name": "match-archive-hide-history-and-restore",
+        "passed": true,
+        "at": "2026-12-17T02:28:33.157Z"
+      },
+      {
+        "name": "competition-archive-hides-all-public-entry-points",
+        "passed": true,
+        "at": "2026-12-17T02:28:43.002Z"
+      },
+      {
+        "name": "no-reference-match-soft-delete-keeps-admin-record",
+        "passed": true,
+        "at": "2026-12-17T02:28:45.571Z"
+      },
+      {
+        "name": "no-reference-competition-soft-delete-keeps-admin-record",
+        "passed": true,
+        "at": "2026-12-17T02:28:48.398Z"
+      },
+      {
+        "name": "concurrent-same-version-archive-only-one-write",
+        "passed": true,
+        "at": "2026-12-17T02:53:34.977Z"
+      },
+      {
+        "name": "concurrent-reference-vs-competition-delete-news",
+        "passed": true,
+        "at": "2026-12-17T02:53:38.330Z"
+      },
+      {
+        "name": "concurrent-reference-vs-competition-delete-match",
+        "passed": true,
+        "at": "2026-12-17T02:53:40.176Z"
+      },
+      {
+        "name": "primary-fallback-current-snapshots-agree",
+        "passed": true,
+        "at": "2026-12-17T02:56:57.406Z"
+      },
+      {
+        "name": "hide-and-archive-only-current-fixtures",
+        "passed": true,
+        "at": "2026-12-17T03:37:51.309Z"
+      }
+    ],
+    "referenceTypesCovered": {
+      "competitions": [
+        "registrations",
+        "registrationFiles",
+        "matches",
+        "resultRevisions",
+        "matchLiveEntries",
+        "evaluationConfigs",
+        "playerRatings",
+        "playerComments",
+        "newsArticles"
+      ],
+      "matches": [
+        "advancementMatches",
+        "resultRevisions",
+        "playerRatings",
+        "playerComments",
+        "matchLiveEntries"
+      ]
+    },
+    "recordedResultProtectionChecked": true,
+    "primaryFallbackSnapshotKinds": [
+      "competitions",
+      "match-list",
+      "match-detail",
+      "standings",
+      "news",
+      "search"
+    ],
+    "concurrency": [
+      "same-version archive: one success",
+      "news reference versus competition soft delete: one success",
+      "match reference versus competition soft delete: one success"
+    ]
+  },
+  "hostedAdmin": {
+    "checks": [
+      {
+        "name": "hosted-admin-reference-dialog-and-archive",
+        "passed": true
+      },
+      {
+        "name": "hosted-admin-archived-filter-and-restore",
+        "passed": true
+      },
+      {
+        "name": "hosted-admin-legal-source-save-and-refresh",
+        "passed": true
+      },
+      {
+        "name": "hosted-admin-match-archive-filter-and-restore",
+        "passed": true
+      }
+    ],
+    "pageErrors": [],
+    "hostingInterstitialResource404Count": 2,
+    "softDelete": {
+      "passed": true,
+      "errors": [],
+      "twoStepConfirmation": true,
+      "deletedRowRetained": true
+    }
+  },
+  "h5": [
+    {
+      "label": "active",
+      "passed": true,
+      "pageErrors": [],
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "label": "deleted",
+      "passed": true,
+      "pageErrors": [],
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    }
+  ],
+  "wechat": {
+    "checks": [
+      {
+        "name": "trusted-cloud-public-current-data-and-registration-prepare",
+        "passed": true
+      },
+      {
+        "name": "native-active-competition-and-match-address",
+        "passed": true
+      },
+      {
+        "name": "native-archive-hides-detail-and-refuses-registration",
+        "passed": true
+      },
+      {
+        "name": "native-restored-detail-and-deleted-match-denial",
+        "passed": true
+      }
+    ],
+    "device": "WeChat developer tools simulator",
+    "trustedCloudCalls": true,
+    "displayFix": {
+      "passed": true,
+      "sourceLabel": "前序比赛胜者 · 待定"
+    },
+    "physicalPhone": "not performed",
+    "oldS206UploadTask": "not queried or reissued; does not identify current S2-09 candidate"
+  },
+  "phaseOne16": {
+    "legalSourceSaveAndRefresh": true,
+    "usedNewTaggedFixture": true,
+    "originalCustomerScheduleChanged": false,
+    "formSourceAndAddressRetained": true,
+    "changeAndRestoreOriginalCustomerSchedule": "not performed"
+  },
+  "dataProtection": {
+    "before": {
+      "records": 241,
+      "assets": 40,
+      "bytes": 272129,
+      "previewChanges": 0,
+      "downloadedDigestVerified": true,
+      "recoveryModelValidated": true
+    },
+    "after": {
+      "records": 254,
+      "assets": 40,
+      "bytes": 280840,
+      "previewChanges": 0,
+      "downloadedDigestVerified": true,
+      "recoveryModelValidated": true
+    },
+    "originalRecords": 241,
+    "originalRecordsUnchanged": 241,
+    "collections": 28,
+    "assets": 40,
+    "originalAssetsUnchanged": true,
+    "additions": [
+      {
+        "collection": "competitions",
+        "count": 5
+      },
+      {
+        "collection": "evaluationConfigs",
+        "count": 1
+      },
+      {
+        "collection": "matchLiveEntries",
+        "count": 1
+      },
+      {
+        "collection": "matches",
+        "count": 4
+      },
+      {
+        "collection": "newsArticles",
+        "count": 2
+      }
+    ],
+    "allCurrentFixturesHiddenAndClosed": true,
+    "publicAndFallbackListsExcludeFixtures": true,
+    "oldDetailSnapshotExpired": true,
+    "physicalPhone": "not performed",
+    "isolatedCloudRestore": "not performed: only customer environment accessible",
+    "addedRecordCount": 13,
+    "allAdditionsBelongToThisTask": true,
+    "physicalOrCascadeDeletion": false,
+    "searchExcludesFixtures": true,
+    "actualWholeDatabaseRestore": false,
+    "fallbackDetailExpiry": "normal 2-minute TTL; no timestamp manipulation"
+  },
+  "authentication": {
+    "at": "2026-12-17T03:43:16.346Z",
+    "loggedOut": true,
+    "logoutHttpStatus": 200,
+    "oldSessionHttpStatus": 401
+  },
+  "limitations": [
+    "Current mini-program candidate upload, experience-version selection and physical-phone acceptance remain pending.",
+    "Second real WeChat account, dual-phone scan and other S2-10 uncovered branches remain pending.",
+    "Only the customer cloud environment was accessible; independent CloudBase environment deployment and actual whole-database restore/rollback were not performed.",
+    "Existing result records were preserved and checked for references; this run did not rescore original customer match results.",
+    "Independent address display/readback passed; the full address-change/clear device matrix was not executed."
+  ],
+  "evidenceHandling": "Only allowlisted summary fields are included. Backups, raw identity-bearing responses, credentials, tokens and signed URLs remain in ignored .tools storage.",
+  "git": {
+    "committedThisRun": false,
+    "pushedThisRun": false
+  }
+}
