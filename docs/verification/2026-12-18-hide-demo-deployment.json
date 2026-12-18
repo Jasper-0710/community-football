@@ -1,0 +1,212 @@
+{
+  "date": "2026-12-18",
+  "envId": "cloud1-d6gzg20x709d7f6c1",
+  "scope": "隐藏赛事页的示例赛程与示例球队入口；更新 H5，上传小程序代码包",
+  "releaseDirectory": ".tools/releases/hide-demo-20261218_20261218T023024502Z_f934fcbc",
+  "source": {
+    "commit": "f934fcbca0b66bc882f6069e52e0de4ba7475c4a",
+    "branch": "main",
+    "dirty": true
+  },
+  "localChecks": {
+    "tests": 562,
+    "passed": 562,
+    "clientTypecheck": "passed",
+    "sharedContracts": "passed",
+    "h5Build": "passed",
+    "wechatBuild": "passed",
+    "directoryBrowserChecks": 14
+  },
+  "h5": {
+    "status": "deployed",
+    "releaseVersion": "hide-demo-20261218",
+    "deployment": {
+      "startedAt": "2026-12-18T02:30:24.607Z",
+      "status": "deployed",
+      "steps": [
+        {
+          "at": "2026-12-18T02:30:32.274Z",
+          "step": "preflight",
+          "status": "passed"
+        },
+        {
+          "at": "2026-12-18T02:31:01.856Z",
+          "step": "h5",
+          "status": "uploaded"
+        },
+        {
+          "at": "2026-12-18T02:31:02.304Z",
+          "step": "https",
+          "path": "/index.html",
+          "status": "passed"
+        },
+        {
+          "at": "2026-12-18T02:31:02.534Z",
+          "step": "https",
+          "path": "/assets/uni.ed251925.css",
+          "status": "passed"
+        },
+        {
+          "at": "2026-12-18T02:31:02.890Z",
+          "step": "https",
+          "path": "/assets/index-B0Fy-SFv.js",
+          "status": "passed"
+        },
+        {
+          "at": "2026-12-18T02:31:03.087Z",
+          "step": "https",
+          "path": "/assets/index-w-nuFeY_.css",
+          "status": "passed"
+        },
+        {
+          "at": "2026-12-18T02:31:04.146Z",
+          "step": "api",
+          "endpoint": "primary",
+          "status": "passed"
+        },
+        {
+          "at": "2026-12-18T02:31:07.620Z",
+          "step": "api",
+          "endpoint": "fallback",
+          "status": "passed"
+        },
+        {
+          "at": "2026-12-18T02:31:09.195Z",
+          "step": "unchanged",
+          "path": "/admin/",
+          "status": "passed"
+        },
+        {
+          "at": "2026-12-18T02:31:09.197Z",
+          "step": "verification",
+          "status": "passed"
+        }
+      ],
+      "finishedAt": "2026-12-18T02:31:09.198Z"
+    },
+    "browser": {
+      "verifiedAt": "2026-12-18T02:32:53.696Z",
+      "readOnly": true,
+      "labels": [
+        "赛事信息",
+        "赛程信息",
+        "晋级对阵",
+        "参赛球队"
+      ],
+      "checks": [
+        {
+          "width": 390,
+          "tab": "赛事信息",
+          "mounted": true,
+          "noHorizontalOverflow": true
+        },
+        {
+          "width": 390,
+          "tab": "赛程信息",
+          "mounted": true,
+          "noHorizontalOverflow": true
+        },
+        {
+          "width": 390,
+          "tab": "晋级对阵",
+          "mounted": true,
+          "noHorizontalOverflow": true
+        },
+        {
+          "width": 390,
+          "tab": "参赛球队",
+          "mounted": true,
+          "noHorizontalOverflow": true
+        },
+        {
+          "width": 320,
+          "tab": "赛事信息",
+          "mounted": true,
+          "noHorizontalOverflow": true
+        },
+        {
+          "width": 320,
+          "tab": "赛程信息",
+          "mounted": true,
+          "noHorizontalOverflow": true
+        },
+        {
+          "width": 320,
+          "tab": "晋级对阵",
+          "mounted": true,
+          "noHorizontalOverflow": true
+        },
+        {
+          "width": 320,
+          "tab": "参赛球队",
+          "mounted": true,
+          "noHorizontalOverflow": true
+        },
+        {
+          "width": 1440,
+          "tab": "赛事信息",
+          "mounted": true,
+          "noHorizontalOverflow": true
+        },
+        {
+          "width": 1440,
+          "tab": "赛程信息",
+          "mounted": true,
+          "noHorizontalOverflow": true
+        },
+        {
+          "width": 1440,
+          "tab": "晋级对阵",
+          "mounted": true,
+          "noHorizontalOverflow": true
+        },
+        {
+          "width": 1440,
+          "tab": "参赛球队",
+          "mounted": true,
+          "noHorizontalOverflow": true
+        }
+      ],
+      "pageErrors": []
+    },
+    "screenshotInspected": ".tools/customer-hide-demo-20261218/h5-tournament-320.png"
+  },
+  "miniProgram": {
+    "version": "1.0.1218",
+    "status": "success",
+    "taskId": "confirmation_upload_13a35568-c205-409c-974d-787fd9392238",
+    "uploaded": true,
+    "submittedForReview": false,
+    "published": false,
+    "nextStep": "在微信公众平台将开发版本 1.0.1218 设为体验版，供甲方测试；本轮未提交审核或正式发布",
+    "checkedAt": "2026-12-18T02:35:13.575225Z",
+    "packageBytes": 1943651,
+    "result": {
+      "success": true,
+      "taskId": "confirmation_upload_13a35568-c205-409c-974d-787fd9392238",
+      "taskType": "confirmation_upload",
+      "status": "success",
+      "createdAt": 1797561055408,
+      "updatedAt": 1797561085150,
+      "detail": "execution_success",
+      "result": {
+        "info": {
+          "size": {
+            "total": 1943651,
+            "packages": [
+              {
+                "name": "TOTAL",
+                "size": 1943651
+              }
+            ]
+          }
+        },
+        "success": true
+      }
+    },
+    "experienceVersionConfiguredByThisRun": false
+  },
+  "cloudFunctionsUpdated": [],
+  "databaseResetRepeated": false,
+  "newBusinessRecordsCreatedByAcceptance": 0
+}

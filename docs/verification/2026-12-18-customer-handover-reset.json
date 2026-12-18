@@ -1,0 +1,253 @@
+{
+  "date": "2026-12-18",
+  "timezone": "Asia/Shanghai",
+  "environment": "cloud1-d6gzg20x709d7f6c1",
+  "status": "customer-handover-reset-verified",
+  "deletedBusinessRecords": 265,
+  "deletedUploadObjects": 168,
+  "deletedOldPublicCache": 79,
+  "localArchivedUploadObjects": 169,
+  "backup": {
+    "id": "b_87783e06b8c212c6aa2ec053d365bd7b",
+    "createdAt": "2026-12-18T01:52:02.362Z",
+    "records": 267,
+    "assets": 41,
+    "digestVerified": true,
+    "preResetPreviewChanges": 0
+  },
+  "preserved": {
+    "adminAccounts": 1,
+    "primarySettingsUnchanged": true,
+    "platformImageRecords": 1,
+    "platformImageObjects": 1,
+    "recoveryBackupObjects": 435,
+    "collectionsIndexesPermissionsAndCodeUntouched": true
+  },
+  "maintenanceLockReleased": true,
+  "checks": [
+    {
+      "action": "competitions.listPublic",
+      "empty": true
+    },
+    {
+      "action": "activities.listPublic",
+      "empty": true
+    },
+    {
+      "action": "news.listPublic",
+      "empty": true
+    },
+    {
+      "action": "competitions.listAdmin",
+      "lifecycle": "all",
+      "empty": true
+    },
+    {
+      "action": "teams.listAdmin",
+      "empty": true
+    },
+    {
+      "action": "users.listAdmin",
+      "empty": true
+    },
+    {
+      "action": "activities.listAdmin",
+      "empty": true
+    },
+    {
+      "action": "news.listAdmin",
+      "empty": true
+    },
+    {
+      "action": "rewards.catalogAdmin",
+      "kind": "exchange",
+      "empty": true
+    },
+    {
+      "action": "rewards.catalogAdmin",
+      "kind": "draw",
+      "empty": true
+    },
+    {
+      "action": "rewards.ordersAdmin",
+      "empty": true
+    },
+    {
+      "action": "directory.homePublic",
+      "counts": {
+        "competitions": 0,
+        "teams": 0,
+        "matches": 0,
+        "finished": 0
+      },
+      "empty": true
+    },
+    {
+      "action": "search.public",
+      "empty": true
+    },
+    {
+      "action": "settings.getPublic",
+      "available": true
+    },
+    {
+      "action": "competitions.getPublic",
+      "oldRecordUnavailable": true
+    },
+    {
+      "action": "matches.getPublic",
+      "oldRecordUnavailable": true
+    },
+    {
+      "action": "news.getPublic",
+      "oldRecordUnavailable": true
+    },
+    {
+      "action": "competitions.listPublic",
+      "primaryFallbackConsistent": true
+    },
+    {
+      "action": "activities.listPublic",
+      "primaryFallbackConsistent": true
+    },
+    {
+      "action": "news.listPublic",
+      "primaryFallbackConsistent": true
+    },
+    {
+      "action": "settings.getPublic",
+      "primaryFallbackConsistent": true
+    },
+    {
+      "action": "session",
+      "adminPreserved": true
+    },
+    {
+      "action": "backup.status",
+      "enabled": true,
+      "guardsReady": true
+    },
+    {
+      "action": "competitions.listAdmin",
+      "anonymousDenied": true
+    }
+  ],
+  "verifiedAt": "2026-12-18T02:10:17.441Z",
+  "browser": {
+    "date": "2026-12-18",
+    "readOnly": true,
+    "newBusinessRecordsCreated": 0,
+    "checks": [
+      {
+        "surface": "h5",
+        "page": "home",
+        "width": 390,
+        "countsZero": true,
+        "empty": true
+      },
+      {
+        "surface": "h5",
+        "page": "home",
+        "width": 320,
+        "noHorizontalOverflow": true
+      },
+      {
+        "surface": "h5",
+        "page": "activities",
+        "empty": true
+      },
+      {
+        "surface": "admin",
+        "page": "赛事管理",
+        "empty": true
+      },
+      {
+        "surface": "admin",
+        "page": "球队档案",
+        "empty": true
+      },
+      {
+        "surface": "admin",
+        "page": "活动管理",
+        "empty": true
+      },
+      {
+        "surface": "admin",
+        "page": "用户与核验员",
+        "empty": true
+      },
+      {
+        "surface": "admin",
+        "page": "积分奖品",
+        "empty": true
+      }
+    ],
+    "pageErrors": []
+  },
+  "deletedRecordsByCollection": {
+    "pointsOrders": 6,
+    "pointsDrawCounts": 2,
+    "pointsRewards": 5,
+    "pointsLedger": 15,
+    "pointsAccounts": 2,
+    "activityRegistrations": 4,
+    "activityImages": 8,
+    "activities": 3,
+    "playerComments": 6,
+    "playerRatings": 10,
+    "evaluationConfigs": 2,
+    "matchLiveEntries": 3,
+    "matchLiveImages": 2,
+    "newsArticles": 3,
+    "newsImages": 1,
+    "resultRevisions": 14,
+    "registrations": 18,
+    "registrationFiles": 20,
+    "matches": 21,
+    "competitions": 10,
+    "leaderTeamBindings": 4,
+    "players": 86,
+    "teams": 12,
+    "teamBadges": 3,
+    "users": 5
+  },
+  "finalBusinessCounts": {
+    "users": 0,
+    "leaderTeamBindings": 0,
+    "teams": 0,
+    "players": 0,
+    "competitions": 0,
+    "registrations": 0,
+    "registrationFiles": 0,
+    "matches": 0,
+    "resultRevisions": 0,
+    "newsArticles": 0,
+    "newsImages": 0,
+    "teamBadges": 0,
+    "platformSettings": 1,
+    "matchLiveEntries": 0,
+    "matchLiveImages": 0,
+    "evaluationConfigs": 0,
+    "playerRatings": 0,
+    "playerComments": 0,
+    "playerAwards": 0,
+    "platformImages": 1,
+    "activities": 0,
+    "activityImages": 0,
+    "activityRegistrations": 0,
+    "pointsAccounts": 0,
+    "pointsLedger": 0,
+    "pointsRewards": 0,
+    "pointsOrders": 0,
+    "pointsDrawCounts": 0
+  },
+  "operatorSessionLoggedOut": true,
+  "revokedSessionRejected": true,
+  "evidenceHandling": {
+    "privateArchiveDirectory": ".tools/customer-handover-20261218/",
+    "privateDataCommitted": false,
+    "miniProgramUploaded": false,
+    "businessCodeDeployed": false,
+    "physicalDeviceTested": false
+  }
+}
