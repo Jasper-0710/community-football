@@ -2,11 +2,24 @@ import {callWechatCloudFunction,WechatCloudError} from './wechat-cloud'
 import {parseRegistration,parseRegistrationPage,parsePreparation,parseRegistrationFile,parseRegistrationFileHistory,parseFileLink,RegistrationClientError,type RegistrationForm,type RegistrationFile} from '@/domain/registration'
 import {teamRequestId} from '@/domain/team'
 declare const wx:any
+function uploadFailure(action:string, code:string):RegistrationClientError {
+ const stage=action==='files.start'?'准备上传':action==='files.chunk'?'传输报名材料':action==='files.finish'?'校验并保存报名材料':action==='files.discard'?'移除报名材料':'处理报名材料'
+ if(code==='TIMEOUT')return new RegistrationClientError('TIMEOUT',`${stage}超时，请检查网络后重试。若刚刚完成上传，请重新读取报名记录确认结果。`)
+ if(code==='INIT_FAILED'||code==='NOT_CONFIGURED')return new RegistrationClientError('SERVICE_UNAVAILABLE','报名材料服务尚未配置完成，请稍后再试。')
+ if(code==='INVALID_RESPONSE')return new RegistrationClientError('INVALID_RESPONSE',`${stage}返回异常，请重试。`)
+ return new RegistrationClientError('SERVICE_UNAVAILABLE',`${stage}连接失败，请检查网络后重试。若刚刚提交，请重新读取报名记录确认结果。`)
+}
 async function request(data:Record<string,unknown>):Promise<any>{
  let value:any
- try{value=await callWechatCloudFunction('teamManagement',data,data.action==='files.finish'?65_000:20_000)}catch(e){
-  if(e instanceof WechatCloudError&&e.code==='UNSUPPORTED')throw new RegistrationClientError('UNSUPPORTED','请在微信小程序中报名。')
-  throw new RegistrationClientError('SERVICE_UNAVAILABLE','暂时无法连接报名服务。若刚刚提交，请重新读取记录确认结果。')
+ const attempts=String(data.action||'')==='files.chunk'?3:1
+ for(let attempt=1;attempt<=attempts;attempt++){
+  try{value=await callWechatCloudFunction('teamManagement',data,data.action==='files.finish'?65_000:data.action==='files.chunk'?30_000:20_000);break}catch(e){
+   if(e instanceof WechatCloudError&&e.code==='UNSUPPORTED')throw new RegistrationClientError('UNSUPPORTED','请在微信小程序中报名。')
+   const retryable=e instanceof WechatCloudError&&['CALL_FAILED','TIMEOUT'].includes(e.code)
+   if(retryable&&attempt<attempts){await new Promise(resolve=>setTimeout(resolve,350*attempt));continue}
+   if(e instanceof WechatCloudError&&String(data.action||'').startsWith('files.'))throw uploadFailure(String(data.action||''),e.code)
+   throw new RegistrationClientError('SERVICE_UNAVAILABLE','暂时无法连接报名服务。若刚刚提交，请重新读取记录确认结果。')
+  }
  }
  if(value?.ok!==true)throw new RegistrationClientError(value?.error?.code||'INVALID_RESPONSE',value?.error?.message||'报名服务返回异常，请重新读取。')
  return value
@@ -30,7 +43,7 @@ export async function chooseRegistrationFiles(count:number):Promise<UploadDraft[
 export async function uploadRegistrationFile(competitionId:string,draft:UploadDraft):Promise<void>{
  if(draft.size<1||draft.size>10*1024*1024||!['pdf','jpg','jpeg','png','docx','xlsx'].includes(draft.name.split('.').pop()?.toLowerCase()||''))throw new Error('附件支持 PDF、JPG、PNG、DOCX、XLSX，每个不超过10MB。')
  const start=await request({action:'files.start',competitionId,requestId:draft.requestId,name:draft.name,size:draft.size})
- if(typeof start.id!=='string'||!/^f_[a-f0-9]{32}$/.test(start.id)||start.chunkSize!==192*1024||!Array.isArray(start.uploaded))throw new RegistrationClientError('INVALID_RESPONSE','附件上传服务返回异常。')
+ if(typeof start.id!=='string'||!/^f_[a-f0-9]{32}$/.test(start.id)||![64*1024,192*1024].includes(start.chunkSize)||!Array.isArray(start.uploaded))throw new RegistrationClientError('INVALID_RESPONSE','附件上传服务返回异常。')
  draft.id=start.id
  for(let i=0;i<Math.ceil(draft.size/start.chunkSize);i++){
   if(!start.uploaded.includes(i)){

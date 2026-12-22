@@ -69,6 +69,18 @@ function sameVersion(team, v) { if (team.version !== v) fail('CONFLICT', '球队
 function assertTeam(team, uid) {
   if (!team || team.leaderUserId !== uid || team.schemaVersion !== 1 || !Array.isArray(team.roster) || ![undefined,'active'].includes(team.status)) fail('SERVICE_UNAVAILABLE', '球队资料暂不可用，请联系平台负责人。')
 }
+async function playerPhotoUrl(fileId, storage, logger) {
+  if (!fileId || !storage?.link) return ''
+  try {
+    return await storage.link(fileId)
+  } catch (error) {
+    // A saved player record must remain readable even when a short-lived
+    // download URL cannot be minted at this moment. The next explicit read
+    // can retry the link without losing the persisted photo reference.
+    logger?.error?.('[teamManagement] player photo link unavailable')
+    return ''
+  }
+}
 /** All changes to the team, roster, player archives, owner binding and role commit together. */
 function createTeamService({ store, context, storage, badgeUploadEnabled = false, expectedAppId = APP_ID, now = () => new Date().toISOString(), logger = console }) {
   return async event => {
@@ -204,7 +216,7 @@ function createTeamService({ store, context, storage, badgeUploadEnabled = false
       if (response.team) {
         // Resolve short-lived URLs after the business transaction commits.
         const {_badgeFileId,...team} = response.team
-        team.players=await Promise.all(team.players.map(async p=>{const {_photoFileId,...profile}=p;return {...profile,photoUrl:_photoFileId&&storage?.link?await storage.link(_photoFileId):''}}))
+        team.players=await Promise.all(team.players.map(async p=>{const {_photoFileId,...profile}=p;return {...profile,photoUrl:await playerPhotoUrl(_photoFileId,storage,logger)}}))
         response.team = {...team,...await badgeView({_id:team.id,badgeId:team.badgeId,badgeFileId:_badgeFileId},storage)}
       }
       return response

@@ -5,10 +5,23 @@ const FileType=require('file-type')
 const {APP_ID,userId}=require('./service')
 const M=require('./registration-model')
 const {UPLOAD_LEASE,MAX_OBJECTS,scopedObject,inventory}=require('./registration-storage')
-const MAX_FILE=10*1024*1024,CHUNK=192*1024,TTL=24*60*60*1000
+const MAX_FILE=10*1024*1024,CHUNK=64*1024,LEGACY_CHUNK=192*1024,TTL=24*60*60*1000
 const EXTENSIONS=['pdf','png','jpg','jpeg','docx','xlsx']
 function metadata(name,size){name=M.text(name,'附件文件名',120);if(/[\\/<>:|?*]/.test(name)||!Number.isSafeInteger(size)||size<1||size>MAX_FILE)M.fail('INVALID_ARGUMENT','附件须为1字节至10MB，文件名不能包含路径字符。');const extension=name.split('.').pop().toLowerCase();if(!EXTENSIONS.includes(extension))M.fail('INVALID_ARGUMENT','请上传 PDF、JPG、PNG、DOCX 或 XLSX 文件。');return {name,size,extension}}
 function fileResult(f){return {ok:true,file:M.fileView(f)}}
+function chunkSizeFor(file){
+ // Rows created before the mobile upload fix did not persist their chunk size.
+ // Keep those sessions resumable with the original 192 KB layout while all new
+ // sessions use 64 KB, which is also used by the other mini-program uploaders.
+ if(file?.chunkSize===CHUNK||file?.chunkSize===LEGACY_CHUNK)return file.chunkSize
+ if(Array.isArray(file?.chunks)&&file.size>0&&file.chunks.length===Math.ceil(file.size/LEGACY_CHUNK))return LEGACY_CHUNK
+ return CHUNK
+}
+function fileErrorResult(error,logger){
+ if(error instanceof M.RegistrationError)return {ok:false,error:{code:error.code,message:error.message}}
+ logger?.error?.('[registrationFiles] upload operation failed')
+ return {ok:false,error:{code:'SERVICE_UNAVAILABLE',message:'报名材料上传暂不可用，请稍后重试；若连续失败，请联系管理员检查云存储配置。'}}
+}
 async function validateFile(bytes,extension){
  // Only dispatch the six supported formats to the detector. In particular,
  // unsupported ASF input must never reach the legacy SDK-compatible parser.
@@ -66,13 +79,13 @@ function createRegistrationFileService({store,storage,context,enabled=false,expe
     const binding=await tx.get('leaderTeamBindings',uid),r=binding?.teamId?await tx.get('registrations',M.registrationId(event.competitionId,binding.teamId)):null
     if(r&&r.ownerUserId===uid&&M.occupied(r.status)){M.beforeDeadline(c,now());if(!isPublicCompetition(c))M.fail('NOT_FOUND','赛事暂未公开。')}else M.open(c,now())
     const existing=await tx.get('registrationFiles',id)
-    if(existing){if(existing.ownerUserId!==uid||existing.competitionId!==c._id||existing.name!==meta.name||existing.size!==meta.size||existing.expiresAt<=now()||!['uploading','ready'].includes(existing.status))M.fail('CONFLICT','本次上传已失效，请重新选择文件。');return {ok:true,id,chunkSize:CHUNK,uploaded:existing.chunks.map((c,i)=>c?i:-1).filter(i=>i>=0)}}
+    if(existing){if(existing.ownerUserId!==uid||existing.competitionId!==c._id||existing.name!==meta.name||existing.size!==meta.size||existing.expiresAt<=now()||!['uploading','ready'].includes(existing.status))M.fail('CONFLICT','本次上传已失效，请重新选择文件。');const chunkSize=chunkSizeFor(existing);return {ok:true,id,chunkSize,uploaded:existing.chunks.map((c,i)=>c?i:-1).filter(i=>i>=0)}}
     // Bound unfinished uploads per account without trusting a client-side counter.
     const current=await tx.get('users',uid),active=(current.registrationUploadSlots||[]).filter(s=>s.expiresAt>now())
     if(active.length>=10)M.fail('UPLOAD_LIMIT','未提交的材料较多，请移除不用的附件后重试，或在24小时后再试。')
     const expiresAt=now()+TTL
     await tx.set('competitions',c._id,{...c,referenceMutationVersion:(c.referenceMutationVersion||0)+1})
-    await tx.set('registrationFiles',id,{_id:id,...meta,ownerUserId:uid,competitionId:c._id,status:'uploading',chunks:Array(Math.ceil(meta.size/CHUNK)).fill(null),expiresAt,createdAt:now()})
+    await tx.set('registrationFiles',id,{_id:id,...meta,ownerUserId:uid,competitionId:c._id,status:'uploading',chunkSize:CHUNK,chunks:Array(Math.ceil(meta.size/CHUNK)).fill(null),expiresAt,createdAt:now()})
     await tx.set('users',uid,{...current,registrationUploadSlots:[...active,{id,expiresAt}]})
     return {ok:true,id,chunkSize:CHUNK,uploaded:[]}
    })
@@ -89,8 +102,8 @@ function createRegistrationFileService({store,storage,context,enabled=false,expe
   if(!['uploading','ready'].includes(f.status)||(!f.registrationId&&f.expiresAt<=now()))M.fail('INVALID_ATTACHMENT','上传已过期，请重新选择文件。')
   if(action==='files.chunk'){
    if(f.status!=='uploading')M.fail('CONFLICT','该附件已完成上传。')
-   const i=event.index,expected=i===f.chunks.length-1?f.size-i*CHUNK:CHUNK
-   if(!Number.isSafeInteger(i)||i<0||i>=f.chunks.length||typeof event.data!=='string'||event.data.length>Math.ceil(CHUNK/3)*4||!/^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(event.data))M.fail('INVALID_ARGUMENT','附件传输内容无效。')
+   const chunkSize=chunkSizeFor(f),i=event.index,expected=i===f.chunks.length-1?f.size-i*chunkSize:chunkSize
+   if(!Number.isSafeInteger(i)||i<0||i>=f.chunks.length||typeof event.data!=='string'||event.data.length>Math.ceil(chunkSize/3)*4||!/^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(event.data))M.fail('INVALID_ARGUMENT','附件传输内容无效。')
    const bytes=Buffer.from(event.data,'base64');if(bytes.length!==expected||bytes.toString('base64')!==event.data)M.fail('INVALID_ARGUMENT','附件大小不匹配，请重新上传。')
    const hash=createHash('sha256').update(bytes).digest('hex')
    if(f.chunks[i]){if(f.chunks[i].hash!==hash)M.fail('CONFLICT','已传输内容不能替换，请重新选择文件。');return {ok:true,index:i}}
@@ -121,6 +134,6 @@ function createRegistrationFileService({store,storage,context,enabled=false,expe
   // Concurrent finish calls may still be reading staging chunks. Keep them for
   // the lease grace period; cleanup will remove them without touching the winner.
   return fileResult(committed)
- }catch(error){return M.errorResult(error,logger)}}
+ }catch(error){return fileErrorResult(error,logger)}}
 }
 module.exports={createRegistrationFileService,validateFile,metadata,MAX_FILE,CHUNK,EXTENSIONS}

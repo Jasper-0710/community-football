@@ -119,6 +119,19 @@ test('S2-06 keeps player identity private, preserves history photos and never de
  assert.equal(failed.error.code,'SERVICE_UNAVAILABLE');assert.equal(objects.size,before);assert.equal(removed.length,1)
 
 })
+test('S2-06 returns a successful save when a player photo URL cannot be minted',async()=>{
+ const s=fixture(),objects=new Map<string,Buffer>(),errors:string[]=[]
+ const storage={async prepare(path:string){return `cloud://test-env/${path}`},async upload(path:string,bytes:Buffer){const id=`cloud://test-env/${path}`;objects.set(id,Buffer.from(bytes));return id},async link(){throw new Error('temporary URL unavailable')},async remove(ids:string[]){for(const id of ids)objects.delete(id);return ids}}
+ const owner=createTeamService({store:s.store,context:()=>({OPENID:'owner-a',APPID:APP_ID}),storage,logger:{error(message:string){errors.push(message)}}})
+ const created=await owner({action:'create',requestId,form})
+ const jpeg=Buffer.alloc(24,0);jpeg.set([0xff,0xd8,0xff],0)
+ const saved=await owner({action:'savePlayer',id:pid,expectedVersion:created.team.version,form:{...player,photoData:jpeg.toString('base64'),photoMime:'image/jpeg'}})
+ assert.equal(saved.ok,true)
+ assert.equal(saved.team.players[0].photoUrl,'')
+ assert.equal(s.read('players',pid).photoFileId.startsWith('cloud://test-env/player-photos/'),true)
+ assert.equal(objects.size,1)
+ assert.equal(errors.includes('[teamManagement] player photo link unavailable'),true)
+})
 test('S2-06 legacy owner requests preserve private fields maintained by the updated app',async()=>{
  const s=fixture();await s.create()
  const saved=await s.service({action:'savePlayer',id:pid,expectedVersion:1,form:{...player,gender:'male',birthDate:'2000-01-01',idNumber:'110101200001010010'}})

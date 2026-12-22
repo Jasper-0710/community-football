@@ -1,11 +1,22 @@
-import { callWechatCloudFunction } from './wechat-cloud'
+import { callWechatCloudFunction, WechatCloudError } from './wechat-cloud'
 import { TeamClientError, teamRequestId } from '@/domain/team'
 import { BADGE_MAX_BYTES, badgeMime, parseBadgeUpload, parseBadgeImage, parseBadgeReceipt } from '@/domain/team-badge'
 export interface BadgeDraft { requestId:string; path:string; bytes:Uint8Array; mime:'image/png'|'image/jpeg'; progress:number; imageId?:string }
+function badgeFailure(action:string, code:string):TeamClientError {
+ const stage=action==='badges.start'?'准备队徽上传':action==='badges.chunk'?'传输队徽':action==='badges.finish'?'校验并保存队徽':action==='badges.save'?'保存队徽引用':action==='badges.remove'?'移除队徽':'读取队徽'
+ if(code==='TIMEOUT')return new TeamClientError('TIMEOUT',`${stage}超时，请检查网络后重试。若刚刚完成上传，请重新读取球队确认结果。`)
+ if(code==='INIT_FAILED'||code==='NOT_CONFIGURED')return new TeamClientError('SERVICE_UNAVAILABLE','球队图片服务尚未配置完成，请稍后再试。')
+ if(code==='INVALID_RESPONSE')return new TeamClientError('INVALID_RESPONSE',`${stage}返回异常，请重试。`)
+ return new TeamClientError('SERVICE_UNAVAILABLE',`${stage}连接失败，请检查网络后重试。若刚刚保存，请重新读取球队确认结果。`)
+}
 async function request(data:Record<string,unknown>) {
   let value:any
-  try { value=await callWechatCloudFunction('teamManagement',data,data.action==='badges.finish'?65_000:20_000) }
-  catch { throw new TeamClientError('SERVICE_UNAVAILABLE','暂时无法连接队徽服务。上传可重试；若刚刚保存，请重新读取球队确认结果。') }
+ try { value=await callWechatCloudFunction('teamManagement',data,data.action==='badges.finish'?65_000:20_000) }
+ catch(e) {
+  if(e instanceof WechatCloudError&&e.code==='UNSUPPORTED')throw new TeamClientError('UNSUPPORTED','请在微信小程序中管理球队队徽。')
+  if(e instanceof WechatCloudError)throw badgeFailure(String(data.action||''),e.code)
+  throw new TeamClientError('SERVICE_UNAVAILABLE','球队图片服务连接失败，请检查网络后重试。')
+ }
   if(value?.ok!==true)throw new TeamClientError(value?.error?.code||'INVALID_RESPONSE',value?.error?.message||'队徽服务返回异常，请重试。')
   return value
 }
