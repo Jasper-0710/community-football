@@ -239,7 +239,7 @@ try {
   check('add and edit players persist real roster changes; duplicate numbers remain editable after rejection')
   await click('编辑球队资料'); await fill('team-name', '上海社区足球队·已更新'); await fill('team-phone', '+86 13800000000'); await click('保存球队资料')
   await user.getByText('上海社区足球队·已更新', { exact: true }).waitFor()
-  assert.equal(memory.read('users', uid).phone, '+86 13800000000')
+  assert.equal(memory.read('teams', id).contactPhone, '+86 13800000000')
   await admin.getByRole('button', { name: '刷新档案', exact: true }).click(); await admin.locator('.admin-team-card').waitFor()
   await admin.getByRole('button', { name: '查看球队与名单 →', exact: true }).click(); await admin.locator('.admin-team-detail').waitFor()
   assert.match(await admin.locator('.admin-team-detail').innerText(), /上海社区足球队·已更新/)

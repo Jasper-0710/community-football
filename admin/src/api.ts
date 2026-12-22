@@ -76,7 +76,7 @@ export function createAdminApi(baseUrl: string, fetcher: typeof fetch = fetch, t
     },
     async settleReward(token:string,fields:SettleReward) {
       const order=parseRewardOrder((await request(fields.reason ? 'rewards.cancelAdmin' : 'rewards.redeemAdmin',fields,token)).order)
-      if (order.id !== fields.code || order.status !== (fields.reason ? 'cancelled' : 'redeemed')) throw new AdminApiError('INVALID_RESPONSE','奖品处理回执不匹配。')
+      if (order.status !== (fields.reason ? 'cancelled' : 'redeemed')) throw new AdminApiError('INVALID_RESPONSE','奖品处理回执不匹配。')
       return order
     },
     async users(token:string,query='',cursor?:string){return parseManagedUserPage(await request('users.listAdmin',{query,...(cursor?{cursor}:{})},token))},

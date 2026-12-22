@@ -10,24 +10,31 @@ const orderCursor = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z:po_[a-f0-9]{32}$/
 const invalid = message => M.fail('INVALID_ARGUMENT', message)
 const conflict = message => M.fail('CONFLICT', message)
 const missing = () => M.fail('NOT_FOUND', '未找到对应的积分项目或记录。')
+const claimCodeDate = time => new Date(time + 8 * 60 * 60 * 1000).toISOString().slice(0, 10).replace(/-/g, '')
+async function findByClaimCode(store, code) {
+  const rows = await store.scan(R.ORDERS, { claimCode: code }, '_id', 'asc', undefined, 2)
+  return rows.find(row => row && row.claimCode === code) || null
+}
 const rejectShape = (row, keys) => {
   if (!row || typeof row !== 'object' || Array.isArray(row) || Object.keys(row).some(k => !keys.includes(k))) invalid('积分项目包含无效字段。')
 }
 function offerInput(value) {
-  rejectShape(value, ['kind','title','description','imageUrl','active','cost','startAt','endAt','stockChange','limit','prizes'])
-  const { kind,title,description,imageUrl,active,cost,startAt,endAt,stockChange,limit,prizes } = value
-  const terms = { kind,title,description,imageUrl,active,cost,startAt,endAt }
+  rejectShape(value, ['kind','title','description','imageUrl','activityCode','active','cost','startAt','endAt','stockChange','limit','prizes'])
+  const { kind,title,description,imageUrl,activityCode='',active,cost,startAt,endAt,stockChange,limit,prizes } = value
+  const terms = { kind,title,description,imageUrl,activityCode,active,cost,startAt,endAt }
   const changeOK = v => Number.isSafeInteger(v) && Math.abs(v) <= R.MAX_STOCK
-  if (!R.validTerms(terms)) invalid('请检查名称、图片地址、积分和有效时间。')
+  if (!R.validTerms(terms)) invalid('请检查名称、图片地址、活动编码、积分和有效时间。')
   if (kind === 'exchange') {
     if (!changeOK(stockChange) || limit !== undefined || prizes !== undefined) invalid('请输入有效的库存增减数量。')
     return { ...terms, stockChange }
   }
   if (stockChange !== undefined || !R.integer(limit,1,1000) || !Array.isArray(prizes) || !prizes.length || prizes.length > 8) invalid('请设置参与上限及 1 至 8 项奖品。')
   const slots = prizes.map(p => {
-    rejectShape(p, ['name','odds','stockChange'])
-    if (!M.label(p.name,80) || !R.integer(p.odds,0,R.ODDS) || !changeOK(p.stockChange)) invalid('请检查奖项名称、概率和库存。')
-    return { name:p.name, odds:p.odds, stockChange:p.stockChange }
+    rejectShape(p, ['name','odds','stockChange','imageUrl','showInFront'])
+    const prizeImage = p.imageUrl === undefined ? '' : p.imageUrl
+    const showInFront = p.showInFront === undefined ? false : p.showInFront
+    if (!M.label(p.name,80) || !R.integer(p.odds,0,R.ODDS) || !changeOK(p.stockChange) || !R.validTerms({ ...terms, kind:'exchange', title:'x', imageUrl:prizeImage }) || typeof showInFront !== 'boolean') invalid('请检查奖项名称、概率、图片地址和库存。')
+    return { name:p.name, odds:p.odds, stockChange:p.stockChange, imageUrl:prizeImage, showInFront }
   })
   if (slots.reduce((n,p) => n+p.odds,0) > R.ODDS || active && !slots.some(p => p.odds > 0)) invalid('启用时至少有一个中奖奖项，中奖概率之和不能超过 100%。')
   return { ...terms, limit, prizes:slots }
@@ -67,8 +74,9 @@ function createRewardsService({ store, readControl, now = Date.now, random = ran
     const filters = { ...(kind ? { kind } : {}), ...(status ? { status } : {}) }
     if (!admin) Object.assign(filters, orders ? { userId } : { active:true })
     if (code !== undefined) {
-      if (!M.matches(M.ORDER_ID,code) || cursor !== undefined) invalid('领取凭证格式无效。')
-      const order = checked(await store.read(R.ORDERS,code),code,R.validOrder)
+      if (!R.isClaimCode(code) || cursor !== undefined) invalid('领取凭证格式无效。')
+      const orderId = M.matches(M.ORDER_ID, code) ? code : (await findByClaimCode(store, code))?._id
+      const order = orderId ? checked(await store.read(R.ORDERS,orderId),orderId,R.validOrder) : null
       expectEpoch(await control(),epoch)
       return { ok:true, epoch, rows:order && (!kind || order.kind === kind) && (!status || order.status === status) ? [R.orderView(order,true)] : [], nextCursor:null }
     }
@@ -102,7 +110,7 @@ function createRewardsService({ store, readControl, now = Date.now, random = ran
       if (terms.kind === 'exchange') stock = stockAfter(before?.stock ?? 0,stockChange)
       else {
         if (before?.prizes.length > prizes.length || before?.prizes.some((p,i) => p.name !== prizes[i]?.name)) invalid('已保存的奖项名称与顺序不能修改；可停用奖项或追加新奖项。')
-        slots = prizes.map((p,i) => ({ id:i+1, name:p.name, odds:p.odds, stock:stockAfter(before?.prizes[i]?.stock ?? 0,p.stockChange) }))
+        slots = prizes.map((p,i) => ({ id:i+1, name:p.name, odds:p.odds, imageUrl:p.imageUrl, showInFront:p.showInFront, stock:stockAfter(before?.prizes[i]?.stock ?? 0,p.stockChange) }))
       }
       const row = { _id:id,...terms,stock,limit:limit ?? 0,prizes:slots,version:expectedVersion+1,createdAt:before?.createdAt ?? date,updatedAt:date,
         lastRewardRequest:{ id:requestId,fingerprint } }
@@ -143,8 +151,26 @@ function createRewardsService({ store, readControl, now = Date.now, random = ran
         let boundary = 0
         for (const item of reward.prizes) if (sample < (boundary += item.odds)) { prize = item; break }
       }
+      const status = reward.kind === 'draw' && !prize ? 'lost' : 'pending'
+      let claimCode = null
+      if (status === 'pending') {
+        const prefix = reward.kind === 'draw' ? 'CJ' : 'DH'
+        let found = false, previousRandom = null
+        for (let attempt = 0; attempt < 32; attempt++) {
+          const randomValue = Number(await random(100_000_000))
+          const normalizedRandom = Number.isFinite(randomValue) ? Math.abs(Math.trunc(randomValue)) % 100_000_000 : null
+          const fallback = parseInt(M.hash(`${id}:${attempt}`).slice(-8), 16) % 100_000_000
+          const raw = normalizedRandom === null || attempt > 0 && normalizedRandom === previousRandom ? fallback : normalizedRandom
+          previousRandom = normalizedRandom
+          const suffix = String(raw).padStart(8, '0')
+          const candidate = `${prefix}_${claimCodeDate(time)}_${R.activityCode(reward)}_${suffix}`
+          const existing = await findByClaimCode(store, candidate)
+          if (!existing) { claimCode = candidate; found = true; break }
+        }
+        if (!found) conflict('领取凭证生成失败，请重试。')
+      }
       const row = { _id:id,userId,requestId,rewardId,rewardVersion:expectedVersion,epoch,kind:reward.kind,title:reward.title,
-        prizeId:prize?.id ?? null,prizeName:prize?.name ?? null,cost:reward.cost,status:reward.kind === 'draw' && !prize ? 'lost' : 'pending',
+        prizeId:prize?.id ?? null,prizeName:prize?.name ?? null,cost:reward.cost,status,claimCode,
         drawRule:reward.kind === 'draw' ? { limit:reward.limit,sample,prizes:reward.prizes.map(({id,name,odds}) => ({id,name,odds})) } : null,
         createdAt,sortKey:`${createdAt}:${id}`,settlement:null,refundId:null }
       const debit = changePoints(current,row,`reward:${userId.slice(0,48)}`,requestId,
@@ -164,10 +190,12 @@ function createRewardsService({ store, readControl, now = Date.now, random = ran
     M.fields(event,['token','code','requestId','epoch','reason','confirmed'])
     expectEpoch(epoch,event.epoch)
     const { code, requestId, reason } = event, cancel = event.action === 'rewards.cancelAdmin'
-    if (!M.matches(M.ORDER_ID,code) || !M.matches(M.REQUEST_ID,requestId) || (cancel ? !M.label(reason,200) : reason !== undefined)) invalid('领取凭证或撤销原因无效。')
+    if (!R.isClaimCode(code) || !M.matches(M.REQUEST_ID,requestId) || (cancel ? !M.label(reason,200) : reason !== undefined)) invalid('领取凭证或撤销原因无效。')
     if (event.confirmed !== true) M.fail('CONFIRMATION_REQUIRED','请确认本次操作。')
+    const orderId = M.matches(M.ORDER_ID, code) ? code : (await findByClaimCode(store, code))?._id
+    if (!orderId) missing()
     return store.atomic(async tx => {
-      const row = checked(await tx.get(R.ORDERS,code),code,R.validOrder)
+      const row = checked(await tx.get(R.ORDERS,orderId),orderId,R.validOrder)
       if (!row) missing()
       const status = cancel ? 'cancelled' : 'redeemed'
       if (row.status === status && row.settlement?.epoch === epoch && row.settlement.operator === actor
@@ -187,7 +215,7 @@ function createRewardsService({ store, readControl, now = Date.now, random = ran
         await tx.set(M.LEDGER,refund.entry._id,refund.entry)
         next.refundId = refund.entry._id
       }
-      await tx.set(R.ORDERS,code,next)
+      await tx.set(R.ORDERS,orderId,next)
       return { ok:true, order:R.orderView(next,true) }
     })
   }

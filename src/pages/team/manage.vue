@@ -1,6 +1,6 @@
 <script setup lang="ts">
 declare const wx:any
-import { computed, ref, reactive, watch } from 'vue'
+import { computed, ref, reactive, watch, nextTick } from 'vue'
 import { onShow, onUnload } from '@dcloudio/uni-app'
 import AppShell from '@/components/AppShell.vue'
 import AppIcon from '@/components/AppIcon.vue'
@@ -90,10 +90,12 @@ async function choosePlayerPhoto(){
   const path=chosen.tempFilePaths?.[0]||chosen.tempFiles?.[0]?.path
   if(!path)throw new Error('未选择照片。')
   const info=await new Promise<any>((resolve,reject)=>wx.getImageInfo({src:path,success:resolve,fail:reject}))
-  const mime=info.type==='png'||/\.png$/i.test(path)?'image/png':'image/jpeg'
   const file=await new Promise<any>((resolve,reject)=>wx.getFileSystemManager().getFileInfo({filePath:path,success:resolve,fail:reject}))
-  if(file.size>256*1024)throw new Error('照片压缩后仍超过256KB，请换一张较小的照片。')
+  if(file.size>256*1024)throw new Error('照片压缩后超过256KB，请换一张较小的照片。')
   const data=await new Promise<string>((resolve,reject)=>wx.getFileSystemManager().readFile({filePath:path,encoding:'base64',success:(r:any)=>resolve(r.data),fail:()=>reject(new Error('照片读取失败，请重试。'))}))
+  const type=String(info.type||'').toLowerCase()
+  const mime=data.startsWith('/9j/')?'image/jpeg':data.startsWith('iVBORw0KGgo')?'image/png':type==='png'?'image/png':type==='jpg'||type==='jpeg'?'image/jpeg':''
+  if(!mime)throw new Error('照片格式不支持，仅支持JPG或PNG图片。')
   if(current!==generation||!visible||!editingPlayer.value||editingId!==playerId.value)return
   player.photoPath=path;player.photoData=data;player.photoMime=mime;player.removePhoto=false
  }catch(e){if(current===generation&&visible&&!String((e as any)?.errMsg||'').includes('cancel'))error.value=message(e)}
@@ -103,9 +105,17 @@ async function choosePlayerPhoto(){
  // #endif
 }
 function clearPlayerPhoto(){if(working.value||writeUncertain.value)return;player.photoPath='';player.photoData='';player.photoMime='';player.photoUrl='';player.removePhoto=true}
+function revealPlayerValidationError(){
+ // #ifdef H5
+ void nextTick(()=>{
+  const firstError=document.querySelector('.team-player-editor .team-field-error')
+  if(firstError)firstError.scrollIntoView({block:'start',inline:'nearest'})
+ })
+ // #endif
+}
 async function savePlayer(){
  if(!team.value||working.value||writeUncertain.value)return
- playerValidationAttempted.value=true;error.value=''
+ playerValidationAttempted.value=true;error.value='';revealPlayerValidationError()
  if(Object.values(playerErrors.value).some(Boolean)||!player.position){feedback('请检查球员姓名、号码和位置');return}
  const current=generation;saving.value=true;error.value='';notice.value=''
  try{const value=await saveTeamPlayer(team.value.version,playerId.value,{name:player.name,number:Number(player.number),position:player.position,gender:player.gender,birthDate:player.birthDate,idNumber:player.idNumber,...(player.photoData?{photoData:player.photoData,photoMime:player.photoMime as 'image/jpeg'|'image/png'}:{}),removePhoto:player.removePhoto});if(current!==generation||!visible)return;team.value=value;editingPlayer.value=false;playerValidationAttempted.value=false;success('球员名单已保存。')}catch(e){if(current===generation&&visible)failure(e)}finally{if(current===generation)saving.value=false}
@@ -173,7 +183,7 @@ async function dissolve(){
    <view class="player-form-grid"><view><text class="team-field-label">性别</text><picker :range="['未填写','男','女']" :value="player.gender==='male'?1:player.gender==='female'?2:0" :disabled="working" @change="player.gender=['unspecified','male','female'][Number($event.detail.value)] as 'unspecified'|'male'|'female'"><view class="team-picker-input"><text>{{ player.gender==='male'?'男':player.gender==='female'?'女':'未填写' }}</text><AppIcon name="down" :size="16"/></view></picker></view><view><text class="team-field-label">出生日期</text><picker mode="date" :value="player.birthDate||'2000-01-01'" :disabled="working" @change="player.birthDate=$event.detail.value"><view class="team-picker-input"><text>{{ player.birthDate||'请选择日期' }}</text><AppIcon name="calendar" :size="16"/></view></picker></view></view>
    <label class="team-field-label" for="player-id-number">身份证号码 <text class="muted">选填，仅领队和后台授权人员可查看</text></label><input id="player-id-number" class="team-input" v-model="player.idNumber" :disabled="working" maxlength="18" placeholder="请输入18位身份证号码" aria-label="身份证号码"/>
    <text class="team-field-label">个人照片 <text class="muted">JPG/PNG，压缩后不超过256KB</text></text><view class="player-photo-editor"><image v-if="player.photoPath||player.photoUrl&&!player.removePhoto" class="player-photo-preview" :src="player.photoPath||player.photoUrl" mode="aspectFill"/><view v-else class="player-photo-placeholder">暂无照片</view><button class="ui-button outline-button" :disabled="working" @click="choosePlayerPhoto">选择照片</button><button v-if="player.photoUrl||player.photoPath" class="ui-button text-button remove-player" :disabled="working" @click="clearPlayerPhoto">移除照片</button></view>
-   <text class="team-form-description">同一支球队的球衣号码不能重复。身份证与照片只用于报名和参赛证，不会显示在公开球队档案。</text><text v-if="error" class="team-message error team-inline-message" role="alert">{{ error }}</text><button class="ui-button primary-button team-save-button" :disabled="working||writeUncertain" :loading="saving" @click="savePlayer">{{ saving?'正在保存…':'保存球员' }}</button>
+   <text class="team-form-description">同一支球队的球衣号码不能重复。身份证与照片只用于报名和参赛证，不会显示在公开球队档案。</text><button class="ui-button primary-button team-save-button" :disabled="working||writeUncertain" :loading="saving" @click="savePlayer">{{ saving?'正在保存…':'保存球员' }}</button><text v-if="error" class="team-message error team-inline-message" role="alert">{{ error }}</text>
   </view>
   <view v-if="!team.players.length&&!editingPlayer" class="team-roster-empty"><AppIcon name="users" :size="36" tone="muted"/><text class="h3">先添加第一名球员</text><text class="muted">名单和球员资料将用于赛事报名与参赛证。</text></view>
   <view v-for="p in team.players" :key="p.id" class="managed-player-row"><view class="managed-player-avatar"><image v-if="p.photoUrl" :src="p.photoUrl" mode="aspectFill" :alt="p.name+'的个人照片'"/><text v-else class="managed-player-number">{{ p.number }}</text></view><view class="managed-player-copy"><text class="h3">{{ p.name }}</text><text class="muted">{{ positionLabel(p.position) }}<text v-if="p.birthDate"> · {{ p.birthDate }}</text></text></view><view class="managed-player-actions"><button class="ui-button text-button" :disabled="working||editingTeam||editingPlayer||dissolving||writeUncertain" :aria-label="'编辑球员'+p.name" @click="startPlayer(p)">编辑</button><button class="ui-button text-button remove-player" :disabled="working||editingTeam||editingPlayer||dissolving||writeUncertain" :aria-label="'移出球员'+p.name" @click="remove(p)">移出</button></view></view>

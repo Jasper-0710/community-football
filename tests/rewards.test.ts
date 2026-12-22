@@ -24,7 +24,7 @@ const consume = (rewardId:string,n:number,version=1) => ({action:'rewards.consum
 async function fixture() {
   const { collections, store:db, control } = createRecoveryMemory()
   for (const [id,openId] of [[uid,'alice'],[other,'bob']]) collections.users.set(id,{_id:id,appId:app,openId})
-  let failSet = '', clock = date, sample = 0, sampleCalls = 0
+  let failSet = '', clock = date, sample = 0, sampleCalls = 0, claimFallback = 0, claimRandoms:number[] = []
   const store = { ...db,
     read:async (name:string,id:string) => structuredClone(collections[name].get(id)),
     scan:async (name:string, filters:Record<string,unknown>,field:string,dir:string,cursor:string|undefined,n:number) => [...collections[name].values()]
@@ -37,14 +37,14 @@ async function fixture() {
     : {ok:false,error:{code:'UNAUTHORIZED',message:'未登录'}}
   const opts={store,readControl:control.read,now:() => clock,expectedAppId:app,logger:{error(){}}}
   const admin=createRewardsService({...opts,authorize})
-  const user=(OPENID='alice',APPID=app) => createRewardsService({...opts,context:() => ({APPID,OPENID}),random:() => { sampleCalls++; return sample }})
+  const user=(OPENID='alice',APPID=app) => createRewardsService({...opts,context:() => ({APPID,OPENID}),random:(max:number) => max === R.ODDS ? (sampleCalls++,sample) : claimRandoms.shift() ?? claimFallback++})
   const adjustment=createAdminPointsService({...opts,authorize})
   for (const [i,id] of [uid,other].entries()) assert.equal((await adjustment({action:'points.adjustAdmin',token:'admin',userId:id,
     delta:100,expectedSequence:0,epoch:0,requestId:req(91+i),reason:'模拟积分',confirmed:true})).ok,true)
   const save=(id:string,form:object,version=0,n=1) => admin({action:'rewards.saveAdmin',token:'admin',id,expectedVersion:version,epoch:0,requestId:req(n),form})
   const settle=(code:string,reason?:string,n=20) => admin({action:reason ? 'rewards.cancelAdmin' : 'rewards.redeemAdmin',code,token:'admin',epoch:0,confirmed:true,requestId:req(n),...(reason ? {reason} : {})})
   return {collections,db,control,admin,user,save,settle,mine:createMyPointsService({...opts,context:() => ({APPID:app,OPENID:'alice'})}),
-    at:(t:number) => { clock=t },sample:(v:number) => { sample=v },sampleCalls:() => sampleCalls,fail:(v:string) => { failSet=v }}
+    at:(t:number) => { clock=t },sample:(v:number) => { sample=v },queueClaimRandom:(...values:number[]) => { claimRandoms.push(...values) },sampleCalls:() => sampleCalls,fail:(v:string) => { failSet=v }}
 }
 
 test('S2-05 exchange is atomic, replayable, and reserves only the last available unit once', async () => {
@@ -69,6 +69,24 @@ test('S2-05 exchange is atomic, replayable, and reserves only the last available
   assert.equal((await f.save(shop,{...sale,stockChange:3},1,2)).error.code,'CONFLICT')
   assert.equal((await f.user()({...consume(shop,7),expectedVersion:1})).error.code,'CONFLICT')
   assert.equal((await f.user()({...consume(shop,7,2),userId:other})).error.code,'INVALID_ARGUMENT')
+})
+
+test('S2-05 claim codes use independent 8-digit randomness and retry collisions', async () => {
+  const f=await fixture()
+  await f.save(shop,{...sale,stockChange:3})
+  f.queueClaimRandom(12345678)
+  const first=(await f.user()(consume(shop,301))).order
+  assert.match(first.claimCode,/^DH_20261211_[A-Z0-9]+_12345678$/)
+  f.queueClaimRandom(12345678,87654321)
+  const second=(await f.user()(consume(shop,302))).order
+  assert.match(second.claimCode,/^DH_20261211_[A-Z0-9]+_87654321$/)
+  assert.notEqual(first.claimCode,second.claimCode)
+
+  await f.save(draw,campaign)
+  f.sample(2499); f.queueClaimRandom(76543210)
+  const win=(await f.user('bob')(consume(draw,303))).order
+  assert.match(win.claimCode,/^CJ_20261211_[A-Z0-9]+_76543210$/)
+  assert.equal(win.prizeName,'球衣')
 })
 
 test('S2-05 owner isolation, admin-only fulfilment, and single cancellation refund', async () => {

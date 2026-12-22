@@ -14,6 +14,7 @@ const tabs:Tab[] = ['exchange','draw','orders']
 const { profile, supported, login, loading, error:loginError } = useUserProfile()
 const tab = ref<Tab>('exchange'), catalog = ref<Reward[]>([]), orders = ref<RewardOrder[]>([]), balance = ref<number|null>(null)
 const busy = ref(false), sending = ref(false), error = ref(''), notice = ref(''), cursor = ref<string|null>(null), pending = ref<RewardPurchase|null>(null)
+const imageFailures = ref(new Set<string>())
 const key = computed(() => profile.value?.id ? `points-purchase:${import.meta.env.VITE_WECHAT_CLOUD_ENV_ID || 'default'}:${profile.value.id}` : '')
 let generation = 0, epoch = -1
 const explain = (e:unknown) => e instanceof Error ? e.message : '积分服务暂不可用，请重试。'
@@ -75,7 +76,12 @@ function purchase(reward:Reward) {
 }
 function back() { uni.navigateBack({ fail:() => uni.reLaunch({ url:'/pages/index/index?tab=profile' }) }) }
 function copyCode(code:string|null) { if (code) uni.setClipboardData({data:code}) }
-function noPrize(reward:Reward) { return rewardPercent(10000-(reward.prizes ?? []).reduce((total,p) => total+p.odds,0)) }
+function imageFailed(key:string) { const next=new Set(imageFailures.value); next.add(key); imageFailures.value=next }
+function imageOk(url:string,key:string) { return Boolean(url && !imageFailures.value.has(key)) }
+function visiblePrizes(reward:Reward) { return (reward.prizes ?? []).filter(prize => prize.showInFront) }
+function validPrizes(reward:Reward) { return (reward.prizes ?? []).filter(prize => prize.odds > 0) }
+function showNoPrize(reward:Reward) { const prizes=validPrizes(reward); return prizes.length > 0 && prizes.every(prize => prize.showInFront) }
+function noPrize(reward:Reward) { return rewardPercent(10000-validPrizes(reward).reduce((total,p) => total+p.odds,0)) }
 onLoad(query => { if (tabs.includes(query?.tab as Tab)) tab.value=query?.tab as Tab })
 onShow(() => { if (!sending.value) { readPending(); void load() } })
 watch(key, () => { generation++; balance.value=null; catalog.value=[]; orders.value=[]; notice.value=''; readPending(); void load() },{flush:'sync'})
@@ -98,12 +104,12 @@ watch(key, () => { generation++; balance.value=null; catalog.value=[]; orders.va
         <text v-if="notice" role="status">{{ notice }}</text><text v-if="error" class="reward-error" role="alert">{{ error }}</text>
         <view v-if="tab !== 'orders'" class="reward-list">
           <view v-for="reward in catalog" :key="reward.id" class="panel reward-item">
-            <image v-if="reward.imageUrl" :src="reward.imageUrl" class="reward-image" mode="aspectFill" />
+            <image v-if="imageOk(reward.imageUrl, `reward-${reward.id}`)" :src="reward.imageUrl" class="reward-image" mode="aspectFill" @error="imageFailed(`reward-${reward.id}`)" /><view v-else-if="reward.imageUrl" class="reward-image reward-image-fallback">图片暂不可用</view>
             <view class="reward-bar"><text class="h3">{{ reward.title }}</text><text class="reward-cost">{{ reward.cost }} 分</text></view>
             <text v-if="reward.description">{{ reward.description }}</text>
             <text class="muted">{{ activityDate(reward.startAt) }} 至 {{ activityDate(reward.endAt) }}</text>
             <text v-if="reward.kind === 'exchange'" class="muted">剩余 {{ reward.stock }} 件</text>
-            <template v-else><text class="muted">每人最多 {{ reward.limit }} 次</text><view v-for="prize in reward.prizes?.filter(p => p.odds > 0)" :key="prize.id" class="reward-bar"><text>{{ prize.name }}</text><text>{{ rewardPercent(prize.odds) }}</text></view><view class="reward-bar"><text>未中奖</text><text>{{ noPrize(reward) }}</text></view></template>
+            <template v-else><text class="muted">每人最多 {{ reward.limit }} 次</text><view v-for="prize in visiblePrizes(reward)" :key="prize.id" class="reward-prize"><image v-if="imageOk(prize.imageUrl, `reward-${reward.id}-prize-${prize.id}`)" :src="prize.imageUrl" class="reward-prize-image" mode="aspectFill" @error="imageFailed(`reward-${reward.id}-prize-${prize.id}`)" /><view v-else-if="prize.imageUrl" class="reward-prize-image reward-image-fallback">图片暂不可用</view><view class="reward-bar reward-prize-copy"><text>{{ prize.name }}</text><text>{{ rewardPercent(prize.odds) }}</text></view></view><view v-if="showNoPrize(reward)" class="reward-bar"><text>未中奖</text><text>{{ noPrize(reward) }}</text></view></template>
             <button class="ui-button primary-button" :disabled="reward.availability !== 'available' || !!pending || busy || sending || (balance !== null && balance < reward.cost)" @click="purchase(reward)">{{ reward.availability !== 'available' ? availabilityLabels[reward.availability] : balance !== null && balance < reward.cost ? '积分不足' : reward.kind === 'draw' ? '参与抽奖' : '确认兑换' }}</button>
           </view>
         </view>
@@ -131,6 +137,10 @@ watch(key, () => { generation++; balance.value=null; catalog.value=[]; orders.va
 .reward-tabs { justify-content:flex-start; }
 .reward-cost { color:var(--green);font-weight:700;white-space:nowrap; }
 .reward-image { display:block; width:100%; height:168px; border-radius:8px; }
+.reward-image-fallback { display:flex; align-items:center; justify-content:center; background:#f0f3ef; color:#708078; }
+.reward-prize { display:flex; gap:10px; align-items:center; min-width:0; }
+.reward-prize-image { flex:0 0 72px; display:block; width:72px; height:56px; border-radius:6px; }
+.reward-prize-copy { flex:1; min-width:0; }
 .reward-code text { overflow-wrap:anywhere; min-width:0; }
 .reward-error { color:var(--danger,#a43f32); }
 </style>

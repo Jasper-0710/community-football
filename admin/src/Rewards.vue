@@ -9,12 +9,16 @@ const tabs=['exchange','draw','orders'] as const
 const tab=ref<typeof tabs[number]>('exchange'), rewards=ref<Reward[]>([]), orders=ref<RewardOrder[]>([])
 const cursor=ref<string|null>(null), epoch=ref(-1), message=ref(''), error=ref(''), busy=ref(false), editing=ref(false)
 const selected=ref<Reward|null>(null), status=ref<RewardStatus|''>(''), kind=ref<RewardKind|''>(''), code=ref(''), cancelReason=ref(''), cancelling=ref<string|null>(null)
+const imageFailures=ref(new Set<string>())
 const query=ref<{kind?:RewardKind;status?:RewardStatus;code?:string}>({})
-const empty=() => ({ title:'',description:'',imageUrl:'',active:false,cost:10,start:'',end:'',stockChange:0,limit:1,prizes:[] as {name:string;percent:number;stockChange:number;stock:number}[] })
+const empty=() => ({ title:'',description:'',imageUrl:'',activityCode:'',active:false,cost:10,start:'',end:'',stockChange:0,limit:1,prizes:[] as {name:string;percent:number;stockChange:number;stock:number;imageUrl:string;showInFront:boolean}[] })
 const form=reactive(empty())
 type Pending = {save:SaveReward} | {settle:SettleReward}
 const pending=ref<Pending|null>(null), odds=computed(() => form.prizes.reduce((n,p) => n+Math.round(Number(p.percent)*100),0))
 const explain=(e:unknown) => e instanceof Error ? e.message : '积分奖品服务暂不可用。'
+function imageFailed(key:string) { const next=new Set(imageFailures.value); next.add(key); imageFailures.value=next }
+function imageChanged(key:string) { const next=new Set(imageFailures.value); next.delete(key); imageFailures.value=next }
+function imageOk(url:string,key:string) { return Boolean(url && !imageFailures.value.has(key)) }
 async function load(more=false) {
   if (busy.value || more && !cursor.value) return
   busy.value=true; error.value=''
@@ -41,11 +45,11 @@ function select(view:typeof tabs[number]) {
 function open(reward:Reward|null) {
   if (busy.value || pending.value) return
   selected.value=reward; editing.value=true; error.value=''; message.value=''; Object.assign(form,empty())
-  if (reward) Object.assign(form,{title:reward.title,description:reward.description,imageUrl:reward.imageUrl,cost:reward.cost,active:reward.active,
-    start:activityLocalTime(reward.startAt),end:activityLocalTime(reward.endAt),limit:reward.limit,prizes:(reward.prizes ?? []).map(p => ({name:p.name,percent:p.odds/100,stockChange:0,stock:p.stock}))})
+  if (reward) Object.assign(form,{title:reward.title,description:reward.description,imageUrl:reward.imageUrl,activityCode:reward.activityCode,cost:reward.cost,active:reward.active,
+    start:activityLocalTime(reward.startAt),end:activityLocalTime(reward.endAt),limit:reward.limit,prizes:(reward.prizes ?? []).map(p => ({name:p.name,percent:p.odds/100,stockChange:0,stock:p.stock,imageUrl:p.imageUrl,showInFront:p.showInFront}))})
   else if (tab.value === 'draw') addPrize()
 }
-function addPrize() { if (form.prizes.length < 8) form.prizes.push({name:'',percent:0,stockChange:0,stock:0}) }
+function addPrize() { if (form.prizes.length < 8) form.prizes.push({name:'',percent:0,stockChange:0,stock:0,imageUrl:'',showInFront:false}) }
 async function run(task:Pending) {
   if (busy.value) return
   busy.value=true; error.value=''; message.value=''; pending.value=task
@@ -71,14 +75,14 @@ function save() {
   try {
     const startAt=activityIsoTime(form.start), endAt=activityIsoTime(form.end)
     if (!startAt || !endAt || startAt >= endAt) throw new Error('结束时间必须晚于开始时间。')
-    const base={title:form.title.trim(),description:form.description.trim(),imageUrl:form.imageUrl.trim(),cost:Number(form.cost),active:form.active,startAt,endAt}
+    const base={title:form.title.trim(),description:form.description.trim(),imageUrl:form.imageUrl.trim(),activityCode:form.activityCode.trim().toUpperCase(),cost:Number(form.cost),active:form.active,startAt,endAt}
     const data:RewardForm=mode === 'exchange' ? {...base,kind:mode,stockChange:Number(form.stockChange)}
-      : {...base,kind:mode,limit:Number(form.limit),prizes:form.prizes.map(p => ({name:p.name.trim(),odds:Math.round(Number(p.percent)*100),stockChange:Number(p.stockChange)}))}
+      : {...base,kind:mode,limit:Number(form.limit),prizes:form.prizes.map(p => ({name:p.name.trim(),odds:Math.round(Number(p.percent)*100),stockChange:Number(p.stockChange),imageUrl:p.imageUrl.trim(),showInFront:p.showInFront === true}))}
     const id=rewardRequestId()
     void run({save:{id:selected.value?.id ?? `pw_${id}`,expectedVersion:selected.value?.version ?? 0,epoch:epoch.value,requestId:id,form:data}})
   } catch(e) { error.value=explain(e) }
 }
-function find() { cancelling.value=null; query.value={...(kind.value ? {kind:kind.value} : {}),...(status.value ? {status:status.value} : {}),...(code.value.trim() ? {code:code.value.trim().toLowerCase()} : {})}; void load() }
+function find() { cancelling.value=null; query.value={...(kind.value ? {kind:kind.value} : {}),...(status.value ? {status:status.value} : {}),...(code.value.trim() ? {code:code.value.trim()} : {})}; void load() }
 function settle(row:RewardOrder, cancel=false) {
   if (busy.value || pending.value || epoch.value < 0 || !row.claimCode) return
   const reason=cancelReason.value.trim()
@@ -103,7 +107,8 @@ onMounted(() => void load())
           <div class="reward-grid">
             <label>名称<input v-model="form.title" maxlength="100" required /></label><label>所需积分<input v-model.number="form.cost" type="number" min="1" max="1000000" required /></label>
             <label>开始时间（北京时间）<input v-model="form.start" type="datetime-local" required /></label><label>结束时间（北京时间）<input v-model="form.end" type="datetime-local" required /></label>
-            <label>图片 HTTPS 地址（选填）<input v-model="form.imageUrl" type="url" maxlength="500" /></label>
+            <label>图片 HTTPS 地址（选填）<input v-model="form.imageUrl" type="url" maxlength="500" @input="imageChanged('form-image')" /><img v-if="imageOk(form.imageUrl, 'form-image')" class="reward-image-preview" :src="form.imageUrl" alt="奖品图片预览" @error="imageFailed('form-image')" /><span v-if="form.imageUrl && !imageOk(form.imageUrl, 'form-image')" class="field-note error-text">图片加载失败，请检查 HTTPS 地址。</span></label>
+            <label>活动编码（字母数字，选填）<input v-model="form.activityCode" maxlength="20" pattern="[A-Za-z0-9]{2,20}" placeholder="例如：WINTER2026" /><span class="field-note">未填写时使用活动 ID 的稳定兜底编码。</span></label>
             <label v-if="tab === 'exchange'">{{ selected ? `库存增减（当前 ${selected.stock} 件）` : '初始库存' }}<input v-model.number="form.stockChange" type="number" :min="selected ? -1000000 : 0" max="1000000" required /></label>
             <label v-else>每人参与上限<input v-model.number="form.limit" type="number" min="1" max="1000" required /></label>
             <label class="reward-check"><input v-model="form.active" type="checkbox" />启用</label>
@@ -114,6 +119,8 @@ onMounted(() => void load())
               <label>奖项 {{ i+1 }} 名称<input v-model="prize.name" maxlength="80" :readonly="i < (selected?.prizes?.length ?? 0)" required /></label>
               <label>中奖概率（%）<input v-model.number="prize.percent" type="number" min="0" max="100" step="0.01" required /></label>
               <label>库存增减（当前 {{ prize.stock }} 件）<input v-model.number="prize.stockChange" type="number" min="-1000000" max="1000000" required /></label>
+              <label>奖项图片 HTTPS 地址（选填）<input v-model="prize.imageUrl" type="url" maxlength="500" @input="imageChanged(`prize-${i}`)" /><img v-if="imageOk(prize.imageUrl, `prize-${i}`)" class="prize-image-preview" :src="prize.imageUrl" :alt="prize.name || `奖项 ${i+1}`" @error="imageFailed(`prize-${i}`)" /><span v-if="prize.imageUrl && !imageOk(prize.imageUrl, `prize-${i}`)" class="field-note error-text">奖项图片加载失败，请检查 HTTPS 地址。</span></label>
+              <label class="reward-check"><input v-model="prize.showInFront" type="checkbox" />前端展示奖项概览</label>
               <button v-if="i >= (selected?.prizes?.length ?? 0) && form.prizes.length > 1" type="button" class="secondary-button" @click="form.prizes.splice(i,1)">移除奖项</button>
             </div>
             <div class="reward-controls"><button type="button" class="secondary-button" :disabled="form.prizes.length >= 8" @click="addPrize">添加奖项</button><span :role="odds > 10000 ? 'alert' : undefined">{{ odds > 10000 ? '中奖概率之和超过 100%' : `未中奖：${rewardPercent(10000-odds)}` }}</span></div>
@@ -122,20 +129,20 @@ onMounted(() => void load())
         </fieldset>
       </form>
       <div class="reward-grid reward-list">
-        <article v-for="row in rewards" :key="row.id" class="reward-item"><h2>{{ row.title }}</h2><p>{{ availabilityLabels[row.availability] }} · {{ row.cost }} 分</p><p v-if="row.kind === 'exchange'">剩余 {{ row.stock }} 件</p><p v-else v-for="p in row.prizes" :key="p.id">{{ p.name }} · {{ rewardPercent(p.odds) }} · 剩余 {{ p.stock }} 件</p><button class="secondary-button" :disabled="busy || !!pending" @click="open(row)">编辑项目</button></article>
+        <article v-for="row in rewards" :key="row.id" class="reward-item"><img v-if="imageOk(row.imageUrl, `row-${row.id}`)" class="reward-list-image" :src="row.imageUrl" :alt="row.title" @error="imageFailed(`row-${row.id}`)" /><p v-if="row.imageUrl && !imageOk(row.imageUrl, `row-${row.id}`)" class="field-note error-text">主图加载失败，请检查 HTTPS 地址。</p><h2>{{ row.title }}</h2><p>{{ availabilityLabels[row.availability] }} · {{ row.cost }} 分 · 活动编码 {{ row.activityCode }}</p><p v-if="row.kind === 'exchange'">剩余 {{ row.stock }} 件</p><template v-else><p v-for="p in row.prizes" :key="p.id"><img v-if="imageOk(p.imageUrl, `row-${row.id}-prize-${p.id}`)" class="prize-list-image" :src="p.imageUrl" :alt="p.name" @error="imageFailed(`row-${row.id}-prize-${p.id}`)" />{{ p.name }} · {{ rewardPercent(p.odds) }} · 剩余 {{ p.stock }} 件 · {{ p.showInFront ? '前端展示' : '不展示' }}</p></template><button class="secondary-button" :disabled="busy || !!pending" @click="open(row)">编辑项目</button></article>
       </div>
       <p v-if="!busy && !error && !rewards.length" class="muted">暂无积分项目。</p>
     </template>
     <template v-else>
       <form class="reward-order-filters" aria-label="订单筛选" @submit.prevent="find">
-        <label for="reward-order-code" class="reward-order-code">领取凭证<input id="reward-order-code" v-model="code" placeholder="po_…" maxlength="35" /></label>
+        <label for="reward-order-code" class="reward-order-code">领取凭证<input id="reward-order-code" v-model="code" placeholder="DH_YYYYMMDD_CODE_12345678 或 po_…" maxlength="64" /></label>
         <label for="reward-order-kind">来源<select id="reward-order-kind" v-model="kind"><option value="">全部</option><option value="exchange">礼品兑换</option><option value="draw">积分抽奖</option></select></label>
         <label for="reward-order-status">状态<select id="reward-order-status" v-model="status"><option value="">全部</option><option v-for="(text,key) in orderLabels" :key="key" :value="key">{{ text }}</option></select></label>
         <button type="submit" class="primary-button" :disabled="busy || !!pending">查询订单</button>
       </form>
       <div class="reward-grid reward-list"><article v-for="row in orders" :key="row.id" class="reward-item">
         <h2>{{ row.prizeName || row.title }}</h2><p>{{ orderLabels[row.status] }} · {{ rewardLabels[row.kind] }} · {{ row.cost }} 分</p><p>{{ activityDate(row.createdAt) }}<span v-if="row.settledAt"> · 处理于 {{ activityDate(row.settledAt) }}</span></p>
-        <p class="muted">用户 {{ row.userId?.slice(0,12) }}<span v-if="row.operator"> · {{ row.operator }}</span></p><code>{{ row.id }}</code><p v-if="row.cancelReason">{{ row.cancelReason }}</p>
+        <p class="muted">用户 {{ row.userId?.slice(0,12) }}<span v-if="row.operator"> · {{ row.operator }}</span></p><code>{{ row.claimCode || row.id }}</code><p v-if="row.cancelReason">{{ row.cancelReason }}</p>
         <div v-if="row.claimCode" class="reward-controls"><button class="primary-button" :disabled="busy || !!pending" @click="settle(row)">核销领取</button><button class="secondary-button" :disabled="busy || !!pending" @click="cancelling=row.id;cancelReason=''">撤销订单</button></div>
         <form v-if="cancelling === row.id" class="reward-controls" @submit.prevent="settle(row,true)"><label>撤销原因<input v-model="cancelReason" maxlength="200" required /></label><button class="secondary-button" :disabled="busy || !!pending">确认撤销</button></form>
       </article></div>
@@ -170,4 +177,7 @@ onMounted(() => void load())
 .reward-item h2,.reward-item p { margin:0; }
 .reward-item h2 { font-size:16px; }
 .reward-item > button { justify-self:start; }
+.reward-image-preview,.reward-list-image { display:block; width:100%; max-width:240px; height:120px; object-fit:cover; border-radius:8px; border:1px solid var(--border,#e0e6df); }
+.prize-image-preview,.prize-list-image { display:inline-block; width:72px; height:48px; object-fit:cover; border-radius:6px; vertical-align:middle; margin-top:4px; }
+.error-text { color:#a43f32; }
 </style>

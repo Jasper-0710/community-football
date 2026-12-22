@@ -78,7 +78,9 @@ function resultRecord(record, time, admin = false) {
   return out
 }
 function checkRegistration(record) {
-  if (record.registrationEnabled && (!record.registrationStartAt || !record.registrationEndAt)) fail('INVALID_ARGUMENT', '开启报名前请先设置报名开始和截止时间。')
+  if (!record.registrationEnabled) return
+  if (!record.registrationStartAt || !record.registrationEndAt) fail('INVALID_ARGUMENT', '开启报名前请先设置报名开始和截止时间。')
+  if (Object.hasOwn(record, 'registrationConfig') && !record.registrationConfig) fail('INVALID_ARGUMENT', '开启报名前请先保存报名项目、球队名额和每队人数要求。')
 }
 
 /** store.list({publicOnly,cursor,before,limit}), store.read(id), store.transaction(id, callback).

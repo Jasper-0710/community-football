@@ -1,5 +1,20 @@
 # 当前开发进度与下一步
 
+## 2026-12-22 二期测试问题回归修复与客户测试环境同步（ZSC-3）
+
+按《小程序二期测试问题.xlsx》完成全部 8 项回归问题修复：
+1. **球员照片 256KB 误报**：前端与 `teamManagement` 改为按 JPEG/PNG 文件头魔数识别真实格式与真实字节大小，不再因微信压缩后扩展名与实际格式不一致误报。
+2. **赛事报名材料上传 0% 报未完善**：后管端开启报名增加 `registrationConfig` 校验与提示，小程序详情页与报名页对未配置赛事给出明确阻断提示并禁用上传入口。
+3. **积分奖品 HTTPS 图片显示**：补齐后管端图片实时预览/失败提示及小程序端加载与 `@error` 降级处理。
+4. **积分抽奖奖项图片**：支持每个奖项独立配置 `imageUrl`，兼容历史数据默认空值。
+5. **奖项概览默认不展示**：奖项新增 `showInFront`（默认 `false`），仅在全部有效奖项均开启前端展示时显示“未中奖”概率。
+6. **兑换/抽奖凭证编码优化**：按北京时间生成 `DH_YYYYMMDD_活动编码_8位随机数字` 与 `CJ_YYYYMMDD_活动编码_8位随机数字`（独立 8 位随机 + CloudBase 兼容去重校验），全兼容历史 `po_...` 凭证查询与核销。
+7–8. **后管端按钮文案**：赛事管理与球队档案顶部主搜索按钮文案由“筛选”统一改为“查询”，验收脚本同步更新。
+
+本地自动化验收（Node 22.23.4）：`npm test` 563/563 通过，`typecheck`、`typecheck:admin`、`check:registration-contract`、`check:recovery-contract`（13 份共享部署文件）及 `build:admin`、`build:h5`、`build:mp-weixin` 均通过；赛事（11 项）、球队（23 项）、报名（20 项）隔离浏览器回归通过，积分奖品核心业务断言通过。
+
+客户测试环境同步（经用户明确授权）：`/admin/` 与 `/` 静态托管已更新并完成线上 HTTPS 资源 SHA-256 回查（HTTP 200）；`adminAuth`、`userProfile`、`teamManagement` 云函数因云端 `InstallDependency=TRUE` 拉取到不兼容 Nodejs16.13 的 `sax@2.0.0` 曾触发 `145 code exit unexpected`，已在三份 `package.json` 及 `package-lock.json` 中精确锁定 `sax@1.6.1` 后重新上传并回查通过（三函数均为 `Active / Nodejs16.13`，主 API `settings.getPublic` 返回 HTTP 200、`ok: true` 且 CORS 与 `config/deployment.json` 一致，`userProfile`/`teamManagement` 正常返回业务 JSON）。本轮未写客户云数据库，未上传小程序正式/体验包；下一步由微信开发者工具导入最新 `dist/build/mp-weixin` 并配合线上 `/admin/` 完成 8 项真机/人工复测。
+
 ## 2026-12-18 隐藏赛事页示例入口
 
 赛事页已移除“示例赛程”“示例球队”两个入口及其展示分支，仅保留赛事信息、赛程信息、晋级对阵和参赛球队。旧 `schedule`／`teams` 入口参数转到对应正式页面，未知参数回到赛事信息；此页不再加载内置示例资料。示例源文件保留供开发使用。

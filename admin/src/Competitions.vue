@@ -75,6 +75,7 @@ async function generateDemo() {
 }
 async function toggle(record: AdminCompetition, kind: 'visibility' | 'registration') {
   if (busy.value) return
+  if (kind === 'registration' && !record.registrationEnabled && !record.registrationConfig) { error.value = '开启报名前请先编辑赛事，保存报名项目和每队人数要求。'; return }
   busy.value = true; error.value = ''; notice.value = ''
   try {
     const enabled = !(kind === 'visibility' ? record.displayEnabled : record.registrationEnabled)
@@ -124,7 +125,7 @@ onMounted(() => { void fetchRecords() })
         <div><label for="list-competition-from">举办区间起始日期</label><input id="list-competition-from" v-model="filters.from" type="date" min="2020-01-01" max="2100-12-31" /></div>
         <div><label for="list-competition-to">举办区间结束日期</label><input id="list-competition-to" v-model="filters.to" type="date" min="2020-01-01" max="2100-12-31" /></div>
         <div><label for="list-competition-lifecycle">记录状态</label><select id="list-competition-lifecycle" v-model="filters.lifecycle"><option value="active">当前赛事</option><option value="archived">已归档</option><option value="deleted">已软删</option></select></div>
-        <div class="admin-filter-actions"><button type="submit" class="primary-button">筛选</button><button type="button" class="secondary-button" @click="clearFilters">清除</button></div>
+        <div class="admin-filter-actions"><button type="submit" class="primary-button">查询</button><button type="button" class="secondary-button" @click="clearFilters">清除</button></div>
       </fieldset>
     </form>
     <p v-if="busy && !records.length" class="account-card competition-empty" role="status">正在读取赛事…</p>
@@ -138,7 +139,7 @@ onMounted(() => { void fetchRecords() })
       <div class="record-description"><h3>赛事介绍</h3><p class="competition-description">{{ record.description }}</p></div>
       <div v-if="record.archivedAt == null && record.deletedAt == null" class="competition-switches">
         <div class="switch-card"><div class="switch-card-heading"><h3>小程序展示</h3><button class="switch-button" role="switch" :aria-checked="record.displayEnabled" :aria-label="record.name + '：小程序展示'" :class="{ enabled: record.displayEnabled }" :disabled="busy" @click="toggle(record, 'visibility')"><span class="switch-track" aria-hidden="true"></span>{{ record.displayEnabled ? '已展示' : '已隐藏' }}</button></div><p class="muted">开启后，用户可在小程序查看赛事。关闭后，列表和直达详情均不可见。</p></div>
-        <div class="switch-card"><div class="switch-card-heading"><h3>赛事报名</h3><button class="switch-button" role="switch" :aria-checked="record.registrationEnabled" :aria-label="record.name + '：赛事报名'" :class="{ enabled: record.registrationEnabled }" :disabled="busy" @click="toggle(record, 'registration')"><span class="switch-track" aria-hidden="true"></span>{{ record.registrationEnabled ? '已开启' : '已关闭' }}</button></div><p class="switch-status">{{ registrationLabels[record.registrationStatus] }}</p><p class="muted">开启后按报名时间生效；隐藏赛事不向用户开放。</p></div>
+        <div class="switch-card"><div class="switch-card-heading"><h3>赛事报名</h3><button class="switch-button" role="switch" :aria-checked="record.registrationEnabled" :aria-label="record.name + '：赛事报名'" :class="{ enabled: record.registrationEnabled }" :disabled="busy" @click="toggle(record, 'registration')"><span class="switch-track" aria-hidden="true"></span>{{ record.registrationEnabled ? '已开启' : '已关闭' }}</button></div><p class="switch-status">{{ record.registrationConfig ? registrationLabels[record.registrationStatus] : '报名安排未完善' }}</p><p class="muted">开启后按报名时间生效；隐藏赛事不向用户开放。</p></div>
       </div>
       <div class="registration-config-summary"><h3>球队报名配置</h3><template v-if="record.registrationConfig"><p>{{ record.registrationConfig.projects.join(' / ') }}</p><p>球队{{ record.registrationConfig.teamLimit===null?'不限额':`上限${record.registrationConfig.teamLimit}支` }} · 每队{{ record.registrationConfig.minPlayers }}–{{ record.registrationConfig.maxPlayers }}人</p><p class="muted">已占用 {{ record.registrationStats.occupied }} · 待审核 {{ record.registrationStats.pending }} · 已通过 {{ record.registrationStats.approved }}</p></template><p v-else class="muted">尚未配置，请编辑赛事设置项目、球队名额及每队人数后接收报名。</p></div>
       <div class="registration-window"><h3>报名时间 <span>北京时间</span></h3><div><p><span>开始</span><strong>{{ competitionTime(record.registrationStartAt) }}</strong></p><p><span>截止</span><strong>{{ competitionTime(record.registrationEndAt) }}</strong></p></div></div>

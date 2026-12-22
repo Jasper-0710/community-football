@@ -61,7 +61,7 @@ onMounted(()=>{void (props.initialId?open(props.initialId):load())});onUnmounted
    <fieldset :disabled="busy">
     <div><label for="list-team-name">球队名称</label><input id="list-team-name" v-model="filters.keyword" type="search" maxlength="40" placeholder="输入球队名称关键词" /></div>
     <div><label for="list-team-district">所属地区</label><select id="list-team-district" v-model="filters.district"><option value="">全部地区</option><option v-for="district in teamDistricts" :key="district">{{ district }}</option></select></div>
-    <div class="admin-filter-actions"><button type="submit" class="primary-button">筛选</button><button type="button" class="secondary-button" @click="clearFilters">清除</button></div>
+    <div class="admin-filter-actions"><button type="submit" class="primary-button">查询</button><button type="button" class="secondary-button" @click="clearFilters">清除</button></div>
    </fieldset>
   </form>
   <p v-if="busy" class="account-card competition-empty" role="status">正在读取球队档案…</p>

@@ -97,7 +97,7 @@ async function upload(d:UploadDraft,current=generation){
  try{await uploadRegistrationFile(competitionId,d)}catch(e){if(current===generation&&visible)d.error=explain(e)}
 }
 async function choose(){
- if(busy.value||!preparation.value?.uploadsEnabled||drafts.value.length>=5)return
+ if(busy.value||!preparation.value?.uploadsEnabled||!config.value||drafts.value.length>=5){if(!busy.value&&!config.value)submissionError('赛事报名安排尚未完善，暂不能选择报名材料。');return}
  const current=generation;busy.value=true;error.value=''
  try{const chosen=await chooseRegistrationFiles(5-drafts.value.length);for(const d of chosen){if(current!==generation||!visible)break;drafts.value.push(d);await upload(drafts.value[drafts.value.length-1],current)}}
  catch(e){if(current===generation&&visible)error.value=explain(e)}finally{if(current===generation)busy.value=false}
@@ -189,8 +189,8 @@ function openCertificate(playerId:string){if(!record.value||record.value.status!
  </view>
  <view class="panel registration-materials"><view class="info-section-heading"><text class="info-section-number">04</text><view><text class="h2">报名材料 *</text><text class="section-subtitle">上传赛事要求的证明材料</text></view></view><text class="muted">PDF、JPG、PNG、Word（DOCX）、Excel（XLSX）；最多5份，每份不超过10MB。</text>
   <view v-for="d in drafts" :key="d.requestId" class="registration-file upload-file"><view class="file-symbol">{{ d.name.split('.').pop()?.toUpperCase() }}</view><view class="file-copy"><text>{{ d.name }}</text><text class="muted">{{ fileSize(d.size) }} · {{ d.file?'上传完成':`${d.progress}%` }}</text><progress v-if="!d.file&&!d.error" :percent="d.progress" activeColor="#17674c" stroke-width="4"/><text v-if="d.error" class="danger-text">{{ d.error }}</text><button v-if="d.error" class="ui-button text-button" :disabled="busy||locked" @click="retry(d)">重试上传</button></view><button class="ui-button text-button" :disabled="busy||uncertain||locked" @click="remove(d)">移除</button></view>
-  <text v-if="!preparation.uploadsEnabled" class="info-note" role="status">材料上传暂未开放，选择材料按钮暂不可用。请等待赛事工作人员开放后重新读取。</text>
-  <button class="ui-button outline-button upload-material-button" :disabled="busy||uncertain||locked||!preparation.uploadsEnabled||drafts.length>=5" @click="choose">{{ busy?'正在处理材料…':`＋ 选择报名材料（${drafts.length}/5）` }}</button>
+  <text v-if="!config" class="info-note" role="status">赛事报名安排尚未完善，选择材料按钮暂不可用，请联系赛事工作人员先保存报名项目和人数要求。</text><text v-else-if="!preparation.uploadsEnabled" class="info-note" role="status">材料上传暂未开放，选择材料按钮暂不可用。请等待赛事工作人员开放后重新读取。</text>
+  <button class="ui-button outline-button upload-material-button" :disabled="busy||uncertain||locked||!config||!preparation.uploadsEnabled||drafts.length>=5" @click="choose">{{ busy?'正在处理材料…':!config?'报名安排未完善':`＋ 选择报名材料（${drafts.length}/5）` }}</button>
  </view>
  <view class="panel registration-submit"><text class="h3">核对后提交，等待审核</text><text class="muted">截止前可修改或撤销，截止后锁定。修改后重新审核。待审核及已通过占用球队名额。</text><view v-if="submitBlockers.length" class="info-note" role="status"><text class="h3">暂时无法提交</text><text v-for="reason in submitBlockers" :key="reason" class="page-description">{{ reason }}</text></view><view v-if="error" class="team-message error registration-submit-feedback" role="alert"><text>{{ error }}</text><button v-if="uncertain" class="ui-button outline-button" :disabled="busy||confirming" @click="load">重新读取报名</button></view><text v-if="submitting" class="info-note" role="status">正在提交报名，请稍候。请勿关闭页面或重复提交。</text><button class="ui-button primary-button" :disabled="!canSubmit" :loading="busy" @click="submit">{{ submitting?'正在提交报名…':confirming?'请确认提交':record?'保存修改并重新审核':'提交报名，等待审核' }}</button><button v-if="record" class="ui-button text-button" :disabled="busy" @click="editing=false">返回报名详情</button></view>
  </template>

@@ -35,14 +35,14 @@ function playerForm(v) {
   if(['gender','birthDate','idNumber'].some(key=>Object.hasOwn(v,key))){
     try{profile=PlayerProfile.validatePlayerProfile({gender:v.gender||'unspecified',birthDate:v.birthDate||'',idNumber:v.idNumber||''})}catch(error){fail('INVALID_ARGUMENT',error.message)}
   }
-  let photoBytes=null,photoHash=''
+  let photoBytes=null,photoMime='',photoHash=''
   if (Object.hasOwn(v,'photoData')) {
-    try{photoBytes=PlayerProfile.imageBytes(v.photoData,v.photoMime)}catch(error){fail('INVALID_ARGUMENT',error.message)}
+    try{photoBytes=PlayerProfile.imageBytes(v.photoData,v.photoMime);photoMime=PlayerProfile.imageMime(photoBytes)}catch(error){fail('INVALID_ARGUMENT',error.message)}
     photoHash=createHash('sha256').update(photoBytes).digest('hex')
   }
   if (v.removePhoto!==undefined&&typeof v.removePhoto!=='boolean') fail('INVALID_ARGUMENT','球员照片操作无效。')
   if(photoBytes&&v.removePhoto===true)fail('INVALID_ARGUMENT','请只选择上传或移除一种照片操作。')
-  return {...p,...profile,photoBytes,photoHash,removePhoto:v.removePhoto===true}
+  return {...p,...profile,photoBytes,photoMime,photoHash,removePhoto:v.removePhoto===true}
 }
 function userId(appId, openId) { return createHash('sha256').update(`${appId}:${openId}`).digest('hex') }
 function publicPlayer(p) { return { id:p.id, name:p.name, number:p.number, position:p.position } }
@@ -103,12 +103,12 @@ function createTeamService({ store, context, storage, badgeUploadEnabled = false
           return false
         })
         if(!retry){
-          const path=`player-photos/${uid}/${event.id}/${randomBytes(24).toString('hex')}.${event.form.photoMime==='image/png'?'png':'jpg'}`
+          const path=`player-photos/${uid}/${event.id}/${randomBytes(24).toString('hex')}.${form.photoMime==='image/png'?'png':'jpg'}`
           uploadedPhotoFileId=await storage.prepare(path)
           if(await storage.upload(path,form.photoBytes)!==uploadedPhotoFileId)throw new Error('Player photo upload failed')
         }
       }
-      if(form){delete form.photoBytes;delete form.removePhoto}
+      if(form){delete form.photoBytes;delete form.photoMime;delete form.removePhoto}
       if (action === 'create' && (typeof event.requestId !== 'string' || !/^[a-f0-9]{32}$/.test(event.requestId))) fail('INVALID_ARGUMENT', '创建请求无效，请重新打开表单。')
       if (action === 'dissolve') text(event.confirmName,'确认队名',40)
       if (['savePlayer','removePlayer'].includes(action) && (typeof event.id !== 'string' || !PLAYER_ID.test(event.id))) fail('INVALID_ARGUMENT', '球员标识无效，请重新读取名单。')

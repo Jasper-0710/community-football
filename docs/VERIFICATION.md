@@ -1,5 +1,12 @@
 # 当前测试与验收流程
 
+## 2026-12-22 二期测试问题回归（ZSC-3）本地验收与云端回查
+
+8 项二期测试问题修复已完成本地自动化验收与客户测试环境同步回查：
+- **本地验证（Node 22.23.4）**：全量单测 `563/563`、`npm run typecheck`、`npm run typecheck:admin`、`npm run check:registration-contract`、`npm run check:recovery-contract`（13 份共享部署文件）及三端构建（`admin` / `h5` / `mp-weixin`）全部通过；赛事（11 项）、球队（23 项）、报名（20 项）隔离浏览器回归通过，积分奖品 4 项核心断言通过。
+- **云端同步与回查**：静态托管 `/admin/` 与 `/` 已更新并回查 HTTP 200 及资源哈希一致；`adminAuth`、`userProfile`、`teamManagement` 锁定 `sax@1.6.1`（兼容 `Nodejs16.13`）后重新上传，回读均为 `Active / Nodejs16.13 / InstallDependency=TRUE`，主 API `settings.getPublic` 返回 HTTP 200、`ok: true` 且 CORS 一致，`userProfile`（`session`）与 `teamManagement`（`mine`）均正常返回业务 JSON（无 `145` 报错）；无云数据库写操作。
+- **待人工/真机验收**：小程序仅完成本地 `dist/build/mp-weixin` 构建，尚未在微信开发者工具上传体验版；8 项修复（尤其是球员相册压缩图上传、赛事报名材料上传、奖品/奖项 HTTPS 图片加载、新凭证核销）待微信真机与线上 `/admin/` 实测签收。
+
 ## 2026-12-18 客户环境已重置供甲方测试
 
 已按用户确认清空原业务、微信用户及对应文件，保留管理员、平台配置和恢复备份。数据库零记录回读、主备空数据与线上后台／H5 空态验证通过，维护锁已解除。下方非空结果是历史证据，原样例已清理；继续验收需重新登录、授权并创建新样例。见[本轮清理记录](./客户测试交付数据清理记录-20261218.md)。

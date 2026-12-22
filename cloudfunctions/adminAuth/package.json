@@ -3,6 +3,14 @@
   "version": "1.0.0",
   "private": true,
   "main": "index.js",
-  "engines": { "node": ">=16" },
-  "dependencies": { "wx-server-sdk": "3.0.4", "@cloudbase/node-sdk": "2.10.0", "pngjs": "7.0.0", "jpeg-js": "0.4.4" }
+  "engines": {
+    "node": ">=16"
+  },
+  "dependencies": {
+    "wx-server-sdk": "3.0.4",
+    "@cloudbase/node-sdk": "2.10.0",
+    "pngjs": "7.0.0",
+    "jpeg-js": "0.4.4",
+    "sax": "1.6.1"
+  }
 }

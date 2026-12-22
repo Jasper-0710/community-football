@@ -790,13 +790,13 @@ input { font: inherit; min-width: 0; }
 .team-picker-input.placeholder { color:#667360; }
 .team-textarea { display:block; box-sizing:border-box; width:100%; min-height:140px; height:140px; border:1px solid #bacdb4; border-radius:10px; background:#fff; padding:14px; font-size:16px; line-height:1.8; color:#233a2e; }
 .team-field-count { display:block; text-align:right; font-size:14px; color:#53684e; margin-top:6px; }
-.team-save-button { display:flex; width:100%; margin-top:22px; min-height:52px; font-weight:600; }
+.team-save-button { display:flex; width:100%; margin-top:22px; min-height:52px; font-weight:600; scroll-margin-top:100px; }
 .manage-team-page .info-note { margin:20px 0; }
 .manage-team-page .info-note .outline-button { display:flex; margin-top:14px; }
 .team-message { display:block; padding:16px 18px; border:1px solid; border-radius:12px; font-size:16px; line-height:1.8; margin-bottom:20px; overflow-wrap:anywhere; }
 .team-message.error { color:#963a29; background:#fff3ed; border-color:#e4c9bf; }
 .team-message.success { color:#245c37; background:#edf6e9; border-color:#c6dcbc; }
-.team-field-error { display:block; margin-top:8px; color:#963a29; font-size:14px; line-height:1.7; overflow-wrap:anywhere; }
+.team-field-error { display:block; margin-top:8px; color:#963a29; font-size:14px; line-height:1.7; overflow-wrap:anywhere; scroll-margin-top:64px; }
 .team-input.has-error, .team-picker-input.has-error { border-color:#b75135; background:#fff8f4; }
 .team-inline-message { margin-top:16px; margin-bottom:0; }
 .team-roster-panel .section-heading { padding-bottom:18px; border-bottom:1px solid #dce5d6; }
